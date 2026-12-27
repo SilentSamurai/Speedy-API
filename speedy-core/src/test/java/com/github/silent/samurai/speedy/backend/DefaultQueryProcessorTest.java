@@ -2,8 +2,10 @@ package com.github.silent.samurai.speedy.backend;
 
 import com.github.silent.samurai.speedy.exceptions.BadRequestException;
 import com.github.silent.samurai.speedy.exceptions.InternalServerError;
+import com.github.silent.samurai.speedy.exceptions.PreconditionFailedException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpRuntimeException;
+import com.github.silent.samurai.speedy.interfaces.backend.ExpectedVersion;
 import com.github.silent.samurai.speedy.interfaces.backend.SpeedyBackend;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
@@ -109,6 +111,35 @@ class DefaultQueryProcessorTest {
         assertEquals(List.of(row), result.entities());
         verify(backend).count(query);
         verify(backend).select(query);
+    }
+
+    /// A row that changed after its version was checked must surface as 412, and never fall back to
+    /// the unconditional write.
+    @Test
+    void conditionalWritesFailWithPreconditionFailedWhenTheVersionNoLongerHolds() throws Exception {
+        SpeedyBackend backend = mock(SpeedyBackend.class);
+        DefaultQueryProcessor processor = new DefaultQueryProcessor(backend);
+        EntityMetadata metadata = mock(EntityMetadata.class);
+        KeyFieldMetadata id = keyField("id", true, false);
+        FieldMetadata version = field("version");
+        when(metadata.getName()).thenReturn("Note");
+        when(metadata.getAllFields()).thenReturn(Set.of(id, version));
+        when(metadata.getKeyFields()).thenReturn(Set.of(id));
+        SpeedyEntityKey key = new SpeedyEntityKey(metadata);
+        key.put(id, new SpeedyText("1"));
+        SpeedyEntity stored = new SpeedyEntity(metadata);
+        stored.put(id, new SpeedyText("1"));
+        when(backend.selectByKeys(anyList())).thenReturn(List.of(stored));
+        ExpectedVersion expected = new ExpectedVersion(version, new SpeedyText("v1"));
+
+        assertThrows(PreconditionFailedException.class,
+                () -> processor.update(key, new SpeedyEntity(metadata), expected));
+        assertThrows(PreconditionFailedException.class,
+                () -> processor.replace(key, new SpeedyEntity(metadata), expected));
+        assertThrows(PreconditionFailedException.class, () -> processor.delete(key, expected));
+
+        verify(backend, never()).update(any(), any());
+        verify(backend, never()).deleteByKeys(anyList());
     }
 
     private static KeyFieldMetadata keyField(String name, boolean insertable, boolean shouldGenerate) {

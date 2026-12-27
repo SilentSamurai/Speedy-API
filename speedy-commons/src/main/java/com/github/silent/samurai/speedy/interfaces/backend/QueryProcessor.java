@@ -63,6 +63,33 @@ public interface QueryProcessor {
 
     List<SpeedyEntity> delete(List<SpeedyEntityKey> entityKeys) throws SpeedyHttpException;
 
+    /// {@link #update(SpeedyEntityKey, SpeedyEntity)} guarded by {@code expected}: the version is
+    /// compared as part of the write, and a row that no longer carries it is left untouched and
+    /// reported as {@code PreconditionFailedException}. Default throws, like {@link #replace}.
+    default SpeedyEntity update(SpeedyEntityKey pk, SpeedyEntity entity, ExpectedVersion expected)
+            throws SpeedyHttpException {
+        throw new UnsupportedOperationException(
+                "conditional update not supported by this QueryProcessor"
+        );
+    }
+
+    /// {@link #replace(SpeedyEntityKey, SpeedyEntity)} guarded by {@code expected}; see
+    /// {@link #update(SpeedyEntityKey, SpeedyEntity, ExpectedVersion)}.
+    default SpeedyEntity replace(SpeedyEntityKey pk, SpeedyEntity entity, ExpectedVersion expected)
+            throws SpeedyHttpException {
+        throw new UnsupportedOperationException(
+                "conditional replace not supported by this QueryProcessor"
+        );
+    }
+
+    /// Deletes a single row guarded by {@code expected} and returns it as it was; see
+    /// {@link #update(SpeedyEntityKey, SpeedyEntity, ExpectedVersion)}.
+    default SpeedyEntity delete(SpeedyEntityKey pk, ExpectedVersion expected) throws SpeedyHttpException {
+        throw new UnsupportedOperationException(
+                "conditional delete not supported by this QueryProcessor"
+        );
+    }
+
     default void runInTransaction(Runnable block) {
         throw new UnsupportedOperationException(
                 "runInTransaction not supported by this QueryProcessor"
