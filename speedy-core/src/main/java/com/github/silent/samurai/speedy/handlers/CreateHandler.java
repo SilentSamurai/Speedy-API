@@ -12,6 +12,7 @@ import com.github.silent.samurai.speedy.interfaces.response.SpeedyResponse;
 import com.github.silent.samurai.speedy.interfaces.backend.QueryProcessor;
 import com.github.silent.samurai.speedy.models.*;
 import com.github.silent.samurai.speedy.parser.SpeedyUriContext;
+import com.github.silent.samurai.speedy.utils.SpeedyEntityUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
@@ -54,10 +55,11 @@ public class CreateHandler implements com.github.silent.samurai.speedy.interface
                             log.info("{} save failed", entityLabel);
                             continue;
                         }
-                        log.info("{} saved {}", entityLabel, entity);
                         if (!MetadataUtil.isKeyCompleteInEntity(entityMetadata, entity)) {
                             throw new BadRequestException("Incomplete Key after save");
                         }
+                        // The key only: the row may hold values that do not belong in a log.
+                        log.info("{} saved {}", entityLabel, SpeedyEntityUtil.toEntityKey(entity));
                         eventProcessor.triggerEvent(SpeedyEventType.POST_INSERT, entityMetadata, entity);
                     }
 
