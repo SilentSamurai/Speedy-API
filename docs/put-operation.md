@@ -32,6 +32,8 @@ value.
 
 Here only `name` changes; `address`, `email`, `phoneNo`, etc. are untouched.
 
+A field sent as `null` counts as omitted and also keeps its value. To clear a field, use PUT.
+
 ## PUT — full replace
 
 The payload is treated as the **complete representation** of the resource:
@@ -40,6 +42,10 @@ The payload is treated as the **complete representation** of the resource:
 - **Omitted nullable non-key fields are reset to `null`** (columns that are read-only or
   database-generated are left as-is).
 - The operation is **idempotent** — applying the same body twice yields the same state.
+- **The caller needs permission for everything that is written**, and that includes the fields PUT clears. If a policy
+  does not grant `REPLACE` on a nullable field, a PUT that omits it is rejected with `403` rather than erasing it. Use
+  PATCH to change some fields and leave the others alone. See
+  [Request-Scoped Authorization](policy-authorization.md#enforcement-behavior).
 
 **Request Body**
 
@@ -55,7 +61,7 @@ The payload is treated as the **complete representation** of the resource:
 Because `address` and `email` (nullable) are omitted, PUT clears them; `name`, `phoneNo`,
 and `altPhoneNo` (required) must be supplied.
 
-**Response** (both verbs return the persisted row)
+**Response** (both verbs return the persisted row, without the fields the caller may not read)
 
 ```json
 {
@@ -69,8 +75,8 @@ and `altPhoneNo` (required) must be supplied.
             "altPhoneNo": "9876543211"
         }
     ],
-    "pageCount": 1,
-    "pageIndex": 0
+    "pageIndex": 0,
+    "pageSize": 1
 }
 ```
 
@@ -84,7 +90,7 @@ returns `404 Not Found`. An **incomplete** primary key returns `400 Bad Request`
 ## Optimistic concurrency — `If-Match`
 
 For a single-item PATCH/PUT on an entity with a `@SpeedyETag` field, an `If-Match` header is
-checked against the row's current `ETag` before the write; a stale tag (or a missing row) returns
+checked against the row's current `ETag` as part of the write; a stale tag (or a missing row) returns
 `412 Precondition Failed`, and a successful write returns the **new** `ETag`. See
 [Conditional Requests / ETags](conditional-requests.md) for the opt-in, strategies, and the
 `If-Match: *` / multi-item rules.
@@ -137,15 +143,15 @@ updates (or replaces) several records at once. Each array element is a full requ
             "altPhoneNo": "9876543213"
         }
     ],
-    "pageCount": 1,
-    "pageIndex": 0
+    "pageIndex": 0,
+    "pageSize": 2
 }
 ```
 
 A single-object body (not wrapped in an array) is still accepted as shorthand for a
 one-item update — this is how the single-record examples above work.
 
-### Fine-grained bulk control — `@SpeedyBulk`
+### Allowing bulk requests with `@SpeedyBulk`
 
 By default, entities **reject** a multi-item array (`400 Bad Request`) — a single-element
 array or bare object is always allowed. Use `@SpeedyBulk` to opt into all bulk write operations:
@@ -177,7 +183,7 @@ The same operation-specific rule governs `$create`, `$update` (PATCH and PUT), a
 Every bulk write — `$create`, `$update` (PATCH and PUT), and `$delete` — runs in a single
 transaction. If **any** item fails (validation, a missing row, a lifecycle event, or a constraint
 violation), the whole request is rejected and **nothing is committed**. The response carries that
-failure's HTTP status (e.g. `400`, `404`, `409`); there is no partial-success result.
+failure's HTTP status (e.g. `400`, `403`, `404`); there is no partial-success result.
 
 To apply a subset of items independently, send them as separate requests.
 

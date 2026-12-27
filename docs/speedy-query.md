@@ -67,7 +67,7 @@ List<User> users = speedy.query("User")
 
 ### Entity Expansion
 
-`expand(...)` supports dot notation for nested relationships, same as the [GET](get-operation.md) and
+`expand(...)` supports dot notation for nested to-one relationships, same as the [GET](get-operation.md) and
 [Multi-Level Expansions](multi-level-expansions.md) URL DSL:
 
 ```java
@@ -125,12 +125,15 @@ Each returns a Jackson `ObjectNode` wrapping a single operator key, to be passed
 | `$in`        | `in(Object...)`        | `condition("role", in("admin", "user"))` |
 | `$nin`       | `nin(Object...)`       | `condition("status", nin("deleted", "archived"))` |
 | `$matches`   | `matches(Object)`      | `condition("name", matches("*john*"))` |
-| `$contains`  | `contains(Object)`     | `condition("tags", contains("urgent"))` |
 | `$between`   | `between(low, high)`   | `condition("cost", between(10, 50))` |
 | `$isnull`    | `isnull()`             | `condition("modifiedAt", isnull())` |
 | `$isnotnull` | `isnotnull()`          | `condition("createdAt", isnotnull())` |
 
-**Wildcard syntax for `$matches`:** `*` matches zero or more characters, `?` matches exactly one.
+**Wildcard syntax for `$matches`:** `*` matches zero or more characters, `?` matches exactly one. Every other character
+matches itself.
+
+Put one operator in each `condition(...)`. To apply several to the same field, combine them with `and(...)`:
+`condition("age", and(gte(18), lt(65)))`.
 
 **`$between` / `$isnull` / `$isnotnull` error conditions:**
 

@@ -6,7 +6,9 @@ create entity CRUD apis without writing a line of code
 
 #### Bulk Delete
 
-delete multiple resource
+delete one or more resources by primary key. More than one key in a request needs
+[`@SpeedyBulk`](put-operation.md#allowing-bulk-requests-with-speedybulk) on the entity. A bulk delete is all-or-nothing:
+if one key does not exist, the response is `404` and nothing is deleted.
 
 **URL**
 
@@ -39,8 +41,8 @@ delete multiple resource
             "id": "2b3c4d5e-6789-01ab-cdef-2345678901bc"
         }
     ],
-    "pageCount": 1,
-    "pageIndex": 0
+    "pageIndex": 0,
+    "pageSize": 2
 }
 ```
 

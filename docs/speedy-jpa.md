@@ -22,8 +22,8 @@ public class Readonly {
 
 **ReadOnly Field**
 
-speedy is not responsible to update this field, either it is written by default value at database level or by speedy
-events
+speedy never writes this field from a request: a value sent by a client is ignored. It is written by a default value at
+database level or by speedy events
 
 ```java
 
@@ -40,8 +40,7 @@ public class Entity {
 
 **Exact Action Field**
 
-speedy is not responsible to update this field, either it is written by default value at database level or by speedy
-events
+speedy writes this field only for the listed actions
 
 ```java
 
@@ -211,7 +210,7 @@ build time. For composite-key targets use a real `@ManyToOne` with `@JoinColumns
 [Composite-Key Associations](#composite-key-associations)).
 
 Once annotated, the field behaves exactly like a `@ManyToOne` association: it gains `$expand`
-support, `$filter` navigation through the association (e.g. `target.name`), and is serialized as
+support, can be filtered through (e.g. `target.name`), and is serialized as
 a keys-only reference object (or fully expanded object with `$expand`) rather than a bare scalar.
 This also means write payloads must use the nested-object shape (`{"target": {"id": "<uuid>"}}`)
 instead of a bare scalar value — a plain `UUID` value is rejected, same as for any other
@@ -230,7 +229,7 @@ under the name it would have had as a `@ManyToOne`:
 ```
 
 The rename applies everywhere the property name surfaces — request/response JSON, the generated
-OpenAPI schema properties, and `$filter` navigation paths (`someField.id`) — while `@Column`
+OpenAPI schema properties, and filter paths (`someField.id`) — while `@Column`
 still drives the DB column name. It is equivalent to putting `@JsonProperty("someField")` on the
 field, just co-located with the annotation that causes the shape change; setting both to
 *different* values fails fast at metamodel build time.

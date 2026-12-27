@@ -5,7 +5,8 @@ entities in your query results.
 
 ## Overview
 
-Multi-level expansions enable you to traverse entity relationships and include data from related entities at any depth.
+Multi-level expansions enable you to traverse to-one relationships (`@ManyToOne`, `@OneToOne`) and include data from
+related entities at any depth. To-many relationships cannot be expanded; query the other side instead.
 This is particularly useful for complex data models where entities have multiple levels of relationships.
 
 ## Basic Syntax
@@ -13,8 +14,11 @@ This is particularly useful for complex data models where entities have multiple
 Use dot notation (`.`) to separate entity levels in the expansion path:
 
 ```
-Entity.RelatedEntity.NestedEntity
+RelatedEntity.NestedEntity
 ```
+
+The path starts at the queried entity, uses **entity names** rather than field names, and ignores case. List every level
+you want: `Product.Category` expands the category inside a product, so `Product` has to be listed as well.
 
 ## Examples
 
@@ -22,35 +26,35 @@ Entity.RelatedEntity.NestedEntity
 
 ```java
 // Expand product and its category
-SpeedyQuery query = SpeedyQuery.from("inventory")
+speedy.query("Inventory")
     .expand("Product")
     .expand("Product.Category")
-    .build();
+    .execute();
 ```
 
 ### Deep Nested Expansion
 
 ```java
 // Expand complete supplier chain
-SpeedyQuery query = SpeedyQuery.from("inventory")
+speedy.query("Inventory")
     .expand("Product")
     .expand("Product.Category")
     .expand("Product.Category.Supplier")
     .expand("Product.Category.Supplier.Address")
-    .build();
+    .execute();
 ```
 
 ### Multiple Expansion Paths
 
 ```java
 // Different expansion paths from the same root entity
-SpeedyQuery query = SpeedyQuery.from("inventory")
+speedy.query("Inventory")
     .expand("Product")
     .expand("Product.Category")
     .expand("Procurement")
     .expand("Procurement.Product")
     .expand("Procurement.Product.Category")
-    .build();
+    .execute();
 ```
 
 ## HTTP API Examples
@@ -82,12 +86,11 @@ Content-Type: application/json
     "$where": {
         "quantity": { "$gt": 0 }
     },
-    "$select": ["id", "quantity", "location"],
+    "$select": ["id", "quantity", "location", "product", "category", "supplier", "procurement", "name"],
     "$expand": [
         "Product",
         "Product.Category",
         "Product.Category.Supplier",
-        "Product.Category.Supplier.Address",
         "Procurement",
         "Procurement.Product",
         "Procurement.Product.Category"
@@ -101,6 +104,9 @@ Content-Type: application/json
     }
 }
 ```
+
+`$select` goes by field name on every level. It has to list the associations to keep (`product`, `category`, ...) as
+well as the fields wanted from the expanded entities (`name`). Without `$select`, everything is returned.
 
 ## Response Structure
 
@@ -155,16 +161,17 @@ When using multi-level expansions, the response will include nested objects repr
 ### Expansion Rules
 
 - **Dot Notation**: Use dots (`.`) to separate entity levels
-- **Path Validation**: Each segment must be a valid entity association
-- **Backward Compatibility**: Simple entity names (e.g., `"Product"`) still work
-- **Case Sensitivity**: Entity names are case-sensitive
-- **Validation**: Invalid expansion paths result in `BadRequestException`
+- **To-one only**: To-many associations are not expanded
+- **Case**: Entity names are matched case-insensitively
+- **Unknown paths**: A path that matches no association is ignored, not rejected
+- **Validation**: A path with an empty segment (`Product..Category`) is rejected with `400`, and so is a request with more
+  than `getMaxExpandCount()` entries (10 by default)
 
 ### Performance Considerations
 
-- **Query Complexity**: Deep expansions increase query complexity
+- **Queries**: Each expanded association is fetched with one additional query for the whole page, not one per row and not
+  with a join
 - **Data Volume**: Multi-level expansions can significantly increase response size
-- **Database Load**: Complex joins may impact database performance
 - **Memory Usage**: Large nested objects consume more memory
 
 ### Best Practices
@@ -181,103 +188,67 @@ When using multi-level expansions, the response will include nested objects repr
 
 ```java
 // Get inventory with complete product information
-SpeedyQuery query = SpeedyQuery.from("inventory")
+speedy.query("Inventory")
     .expand("Product")
     .expand("Product.Category")
     .expand("Product.Category.Supplier")
     .expand("Product.Category.Supplier.Address")
     .where(condition("quantity", gt(0)))
-    .build();
+    .execute();
 ```
 
 ### Order Management
 
+An order's items are a to-many relationship, so start from the item:
+
 ```java
-// Get orders with customer and product details
-SpeedyQuery query = SpeedyQuery.from("orders")
-    .expand("Customer")
-    .expand("Customer.Address")
-    .expand("OrderItems")
-    .expand("OrderItems.Product")
-    .expand("OrderItems.Product.Category")
-    .where(condition("status", eq("pending")))
-    .build();
+// Get order items with their order, customer and product
+speedy.query("OrderItem")
+    .expand("Order")
+    .expand("Order.Customer")
+    .expand("Product")
+    .expand("Product.Category")
+    .where(condition("order.status", eq("pending")))
+    .execute();
 ```
 
 ### User Management
 
 ```java
 // Get users with complete profile information
-SpeedyQuery query = SpeedyQuery.from("users")
+speedy.query("User")
     .expand("Profile")
     .expand("Profile.Address")
     .expand("Department")
     .expand("Department.Manager")
-    .expand("Permissions")
     .where(condition("active", eq(true)))
-    .build();
+    .execute();
 ```
 
 ## Error Handling
 
-### Invalid Expansion Path
+An empty path segment:
 
 ```json
 {
-    "error": "Bad Request",
-    "message": "Invalid expansion path: Product.NonExistentEntity",
-    "status": 400
+    "status": 400,
+    "message": "Invalid expansion path: Category..Product - empty segment",
+    "timestamp": "2026-05-28T13:45:00"
 }
 ```
 
-### Circular Reference
+Too many entries:
 
 ```json
 {
-    "error": "Bad Request", 
-    "message": "Circular reference detected in expansion path",
-    "status": 400
+    "status": 400,
+    "message": "too many $expand entries: 11 (max 10)",
+    "timestamp": "2026-05-28T13:45:00"
 }
 ```
 
-### Entity Not Found
-
-```json
-{
-    "error": "Not Found",
-    "message": "Entity 'NonExistentEntity' not found",
-    "status": 404
-}
-```
-
-## Implementation Details
-
-### ExpansionPathTracker
-
-The system uses an `ExpansionPathTracker` to manage multi-level expansions:
-
-- **Path Tracking**: Maintains current expansion path using a stack
-- **Dot Notation Support**: Generates paths like `Inventory.Product.Category`
-- **Backward Compatibility**: Supports both dot notation and entity-based expansions
-- **Recursive Processing**: Handles nested entity expansions efficiently
-
-### Validation
-
-Expansion paths are validated to ensure:
-
-- Each segment is a valid entity association
-- No empty segments in the path
-- Proper dot notation formatting
-- No circular references
-
-### Serialization
-
-The `JSONResponseSerializer` handles serialization of multi-level expansions:
-
-- Supports dot notation expansions
-- Maintains backward compatibility
-- Efficient field filtering
-- Proper nested object structure
+A path that names no association of the entity is not an error. If an expected object comes back with only its key, check
+the entity names in the path, that every level is listed, and that `$select` does not leave the fields out.
 
 ## Related Documentation
 

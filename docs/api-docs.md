@@ -6,24 +6,15 @@ Speedy comes with api documentation included
 
 ### Maven Dependency
 
-include speedy api documentation dependency, speedy will not override any other api documentation, just add it own api
-docs
-
-```xml
-<dependency>
-    <groupId>com.github.silentsamurai</groupId>
-    <artifactId>spring-boot-starter-speedy-api</artifactId>
-    <version>3.1.4</version>
-</dependency>
-```
-
-also include the open api ui as well
+The Speedy starter already contains the documentation support. It adds its own operations to the application's OpenAPI
+document and leaves everything else in it alone. What is left to add is springdoc, which publishes the document and the
+Swagger UI. Spring Boot 3 needs its `starter` artifact:
 
 ```xml
 <dependency>
     <groupId>org.springdoc</groupId>
-    <artifactId>springdoc-openapi-ui</artifactId>
-    <version>1.6.4</version>
+    <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+    <version>2.5.0</version>
 </dependency>
 ```
 
@@ -35,6 +26,7 @@ public class SpeedyConfig implements ISpeedyConfiguration {
 
     ...
 
+    // org.springdoc.core.customizers.OpenApiCustomizer
     @Bean
     public OpenApiCustomizer customizer(SpeedyOpenApiCustomizer speedyOpenApiCustomizer) {
         return speedyOpenApiCustomizer::generate;
@@ -46,13 +38,15 @@ public class SpeedyConfig implements ISpeedyConfiguration {
 
 speedy will generate the api docs of all the entity present in the spring project
 
-apis create per entity are
+These operations are documented for each entity:
 
-- Post api to create the entity
-- Put api to update the entity with primary key
-- Delete api with primary key
-- Get api to retrieve resource with primary key
-- Get api to filter resource by different criteria, see (queries [here](get-operation.md))
+- `POST /{Entity}/$create` to create resources
+- `POST /{Entity}/$query` to filter, sort and page, see [QUERY Operations](query-operation.md)
+- `GET` by primary key, see [GET Operations](get-operation.md)
+- `PATCH /{Entity}/$update` to update a resource, and `PUT` on the same path to replace it
+- `DELETE /{Entity}/$delete` to delete by primary key
+
+For an entity that is read-only, the operations that write are left out.
 
 ![](_media/open-api-1.png)
 
@@ -65,7 +59,8 @@ one resource.
 
 #### PUT Api
 
-use this api to update a single resource in the speedy system.
+use this api to replace a resource by its primary key; `PATCH` on the same path updates only the fields it is sent. See
+[PUT Operations](put-operation.md).
 
 ![](_media/open-api-3.png)
 
@@ -83,6 +78,6 @@ use this api to get a single resource
 
 #### GET Api
 
-use this api to get a multiple resource and filter them via speedyQueryImpl
+use this api to get multiple resources and filter them.
 
 ![](_media/open-api-6.png)

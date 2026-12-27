@@ -1,7 +1,7 @@
 # Java Client
 
 The `speedy-client` module is a library-agnostic Java client for calling a Speedy-enabled backend. It has **no
-required dependency on Spring, Lombok, or `speedy-commons`** — only Jackson. Bring your own HTTP transport, or use
+required dependency on Spring** — only Jackson and the small `speedy-commons` library. Bring your own HTTP transport, or use
 the zero-dependency JDK `HttpClient` transport out of the box.
 
 ## Features
@@ -20,7 +20,7 @@ the zero-dependency JDK `HttpClient` transport out of the box.
 <dependency>
     <groupId>com.github.silentsamurai</groupId>
     <artifactId>speedy-client</artifactId>
-    <version>3.1.4</version>
+    <version>3.1.22</version>
 </dependency>
 ```
 
@@ -99,6 +99,14 @@ speedy.delete("User")
 
 `field(name, value)` supports dot-notation for foreign-key fields, e.g. `field("category.id", categoryId)`.
 
+### Key values
+
+A value passed to `key(...)` is always taken literally and is encoded for the URL, so it can contain spaces, `&`, quotes
+or any other character. Text starting with `$` is not a field reference here; use `query(...)` to compare two fields.
+Dot notation reaches a related entity: `.key("category.id", categoryId)`.
+
+### Bulk operations
+
 Bulk variants are available for all mutating operations: `speedy.createMany(...)`, `speedy.updateMany(...)`,
 `speedy.replaceMany(...)`, `speedy.deleteMany(...)` — each accepting a `List<ObjectNode>` or returning a dedicated
 bulk builder (`BulkCreateBuilder`, `BulkUpdateBuilder`, `BulkReplaceBuilder`, `BulkDeleteBuilder`).
@@ -150,7 +158,8 @@ Response bodies are always decoded as UTF-8.
 
 JSON is the default wire format. XML and YAML are also supported via `speedy-io-xml` / `speedy-io-yaml` on the
 server side; configure the client to match with `Speedy.builder().format(new XmlFormat())` or
-`.format(new YamlFormat())`.
+`.format(new YamlFormat())`. The starter includes both server modules. `YamlFormat` needs
+`com.fasterxml.jackson.dataformat:jackson-dataformat-yaml` on the client's classpath.
 
 ## Transports
 

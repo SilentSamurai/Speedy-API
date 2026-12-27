@@ -5,8 +5,8 @@ powerful feature enables complex queries that would otherwise require multiple d
 
 ## Overview
 
-Field references use the `$` prefix in JSON queries and the `field()` method in the Java client to reference other
-fields in comparisons.
+A value that starts with `$` refers to another field. This works the same in JSON queries, in GET filters
+(`?salePrice=$regularPrice`), and in the Java client's `query(...)`.
 
 ## JSON API Usage
 
@@ -55,29 +55,31 @@ This finds products where the sale price is less than the regular price.
 ```java
 import static com.github.silent.samurai.speedy.client.SpeedyQuery.*;
 
+Speedy speedy = Speedy.connect("http://localhost:8080");
+
 // Compare two fields for equality
-SpeedyQuery query = SpeedyQuery.from("products")
+speedy.query("Product")
     .where(condition("salePrice", eq("$regularPrice")))
-    .build();
+    .execute();
 ```
 
 ### Field Reference with Comparison Operators
 
 ```java
 // Less than comparison
-SpeedyQuery query = SpeedyQuery.from("products")
+speedy.query("Product")
     .where(condition("salePrice", lt("$regularPrice")))
-    .build();
+    .execute();
 
 // Greater than or equal comparison
-SpeedyQuery query = SpeedyQuery.from("products")
+speedy.query("Product")
     .where(condition("currentStock", gte("$minimumStock")))
-    .build();
+    .execute();
 
 // Not equal comparison
-SpeedyQuery query = SpeedyQuery.from("users")
+speedy.query("User")
     .where(condition("createdBy", ne("$updatedBy")))
-    .build();
+    .execute();
 ```
 
 ## Common Use Cases
@@ -87,22 +89,22 @@ SpeedyQuery query = SpeedyQuery.from("users")
 **Find products on sale:**
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("products")
+speedy.query("Product")
     .where(condition("salePrice", lt("$regularPrice")))
-    .build();
+    .execute();
 ```
 
 **Find products with significant discounts:**
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("products")
+speedy.query("Product")
     .where(
         and(
             condition("salePrice", lt("$regularPrice")),
             condition("discountPercentage", gte(20))
         )
     )
-    .build();
+    .execute();
 ```
 
 ### 2. Date Range Validation
@@ -110,22 +112,22 @@ SpeedyQuery query = SpeedyQuery.from("products")
 **Find events with valid date ranges:**
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("events")
+speedy.query("Event")
     .where(condition("startDate", lte("$endDate")))
-    .build();
+    .execute();
 ```
 
 **Find overlapping appointments:**
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("appointments")
+speedy.query("Appointment")
     .where(
         or(
             condition("startTime", lt("$endTime")),
             condition("endTime", gt("$startTime"))
         )
     )
-    .build();
+    .execute();
 ```
 
 ### 3. Inventory Management
@@ -133,22 +135,22 @@ SpeedyQuery query = SpeedyQuery.from("appointments")
 **Find products with sufficient stock:**
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("products")
+speedy.query("Product")
     .where(condition("currentStock", gte("$minimumStock")))
-    .build();
+    .execute();
 ```
 
 **Find products that need reordering:**
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("products")
+speedy.query("Product")
     .where(
         and(
             condition("currentStock", lt("$minimumStock")),
             condition("active", eq(true))
         )
     )
-    .build();
+    .execute();
 ```
 
 ### 4. User Activity Tracking
@@ -156,17 +158,17 @@ SpeedyQuery query = SpeedyQuery.from("products")
 **Find self-updated records:**
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("users")
+speedy.query("User")
     .where(condition("createdBy", eq("$updatedBy")))
-    .build();
+    .execute();
 ```
 
 **Find records updated by different users:**
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("documents")
+speedy.query("Document")
     .where(condition("createdBy", ne("$updatedBy")))
-    .build();
+    .execute();
 ```
 
 ### 5. Financial Calculations
@@ -174,17 +176,17 @@ SpeedyQuery query = SpeedyQuery.from("documents")
 **Find transactions with matching amounts:**
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("transactions")
+speedy.query("Transaction")
     .where(condition("debitAmount", eq("$creditAmount")))
-    .build();
+    .execute();
 ```
 
 **Find profitable orders:**
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("orders")
+speedy.query("Order")
     .where(condition("revenue", gt("$cost")))
-    .build();
+    .execute();
 ```
 
 ## Complex Examples
@@ -192,7 +194,7 @@ SpeedyQuery query = SpeedyQuery.from("orders")
 ### Product Inventory with Multiple Conditions
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("products")
+speedy.query("Product")
     .where(
         and(
             // On sale
@@ -207,13 +209,13 @@ SpeedyQuery query = SpeedyQuery.from("products")
     )
     .select("id", "name", "salePrice", "regularPrice", "currentStock", "minimumStock")
     .orderByAsc("currentStock")
-    .build();
+    .execute();
 ```
 
 ### Event Scheduling Validation
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("events")
+speedy.query("Event")
     .where(
         and(
             // Valid date range
@@ -228,13 +230,13 @@ SpeedyQuery query = SpeedyQuery.from("events")
     )
     .select("id", "title", "startDate", "endDate", "actualCost", "budget")
     .orderByAsc("startDate")
-    .build();
+    .execute();
 ```
 
 ### User Activity Analysis
 
 ```java
-SpeedyQuery query = SpeedyQuery.from("users")
+speedy.query("User")
     .where(
         and(
             // Active users
@@ -249,7 +251,7 @@ SpeedyQuery query = SpeedyQuery.from("users")
     )
     .select("id", "name", "lastLoginDate", "loginCount", "createdBy", "updatedBy")
     .orderByDesc("lastLoginDate")
-    .build();
+    .execute();
 ```
 
 ## Field Reference Rules
@@ -257,7 +259,7 @@ SpeedyQuery query = SpeedyQuery.from("users")
 ### Syntax Rules
 
 - **JSON API**: Use `$fieldName` to reference another field
-- **Java Client**: Use `"$fieldName"` to reference another field
+- **Java Client**: Use `"$fieldName"` in `query(...)` conditions. In `get(...).key(...)` a value is always plain text
 - **Field Names**: Must match exactly with entity field names
 - **Case Sensitivity**: Field names are case-sensitive
 
@@ -265,7 +267,10 @@ SpeedyQuery query = SpeedyQuery.from("users")
 
 - **Field Existence**: Referenced fields must exist in the entity
 - **Type Compatibility**: Fields should be of compatible types for comparison
-- **Error Handling**: Invalid field references result in `NotFoundException`
+- **Error Handling**: A reference to an unknown field is rejected with `404` in a `$query` request and `400` in a GET
+- **Authorization**: The caller must be allowed to read the referenced field unconditionally, just like the field it is
+  compared with. Otherwise the request is rejected with `400`, because the comparison would reveal the hidden value. See
+  [Request-Scoped Authorization](policy-authorization.md#enforcement-behavior)
 
 ### Sensitivity Control with `@SpeedySensitive`
 
@@ -383,7 +388,7 @@ condition("price1", lt("$price2"))
 
 ```java
 // Good: Combine field references with literal values
-SpeedyQuery query = SpeedyQuery.from("products")
+speedy.query("Product")
     .where(
         and(
             condition("salePrice", lt("$regularPrice")),
@@ -391,65 +396,54 @@ SpeedyQuery query = SpeedyQuery.from("products")
             condition("category", in("electronics", "computers"))
         )
     )
-    .build();
+    .execute();
 ```
 
-### 3. Validate Field Existence
+### 3. Check Which Fields Exist
+
+`/$metadata` lists the fields of every entity, and whether each may be referenced:
 
 ```java
-// Ensure fields exist before using them in queries
-public SpeedyQuery buildPriceComparisonQuery() {
-    // Validate that both fields exist in the entity
-    if (!entityMetadata.has("salePrice") || !entityMetadata.has("regularPrice")) {
-        throw new IllegalArgumentException("Required fields not found in entity");
-    }
-    
-    return SpeedyQuery.from("products")
-        .where(condition("salePrice", lt("$regularPrice")))
-        .build();
-}
+JsonNode metadata = speedy.metadata();
 ```
 
 ### 4. Use for Data Validation
 
 ```java
 // Validate data integrity
-SpeedyQuery query = SpeedyQuery.from("orders")
+speedy.query("Order")
     .where(
         and(
             condition("startDate", lte("$endDate")),
             condition("totalAmount", gte("$subtotal"))
         )
     )
-    .build();
+    .execute();
 ```
 
 ## Error Handling
 
 ### Common Errors
 
-1. **Field Not Found**: `NotFoundException` when referencing non-existent fields
+1. **Field Not Found**: `404` (`$query`) or `400` (GET) when referencing non-existent fields
 2. **Type Mismatch**: Comparison errors when fields have incompatible types
 3. **Invalid Syntax**: Parsing errors with malformed field references
 
 ### Debugging Tips
 
 ```java
-// Enable pretty printing to see generated queries
-SpeedyQuery query = SpeedyQuery.from("products")
+// build() returns the request body without sending it
+JsonNode body = speedy.query("Product")
     .where(condition("salePrice", lt("$regularPrice")))
-    .prettyPrint()  // Logs the query structure
     .build();
-
-// Validate field names
-System.out.println("Available fields: " + entityMetadata.getAllFieldNames());
+System.out.println(body.toPrettyString());
 ```
 
 ## Performance Considerations
 
 - **Indexing**: Ensure referenced fields are properly indexed
 - **Query Complexity**: Complex field reference queries may impact performance
-- **Database Support**: Field references work with all supported databases (H2, PostgreSQL, MySQL)
+- **Database Support**: Field references work with all supported databases
 
 For more information about querying, see the [Query Operations](query-operation.md) and [SpeedyQuery](speedy-query.md)
 documentation. 

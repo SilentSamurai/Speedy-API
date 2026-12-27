@@ -34,7 +34,7 @@ JPA processor does this automatically) so a client-supplied value is always igno
 
 | Strategy           | Column type                               | Behavior                                                   |
 |--------------------|-------------------------------------------|------------------------------------------------------------|
-| `RANDOM` (default) | text                                      | A fresh opaque token (random UUID) on every create/update. |
+| `RANDOM` (default) | text, at least 64 characters              | A fresh random token on every create/update.               |
 | `TIMESTAMP`        | date / time / date-time / zoned-date-time | Set to `now()` on every create/update.                     |
 
 ```java
@@ -43,6 +43,9 @@ JPA processor does this automatically) so a client-supplied value is always igno
 @Column(name = "updated_at")
 private LocalDateTime updatedAt;
 ```
+
+Prefer `RANDOM` for concurrency control. A timestamp is only as fine as the clock and the column: two writes within one
+tick get the same `ETag`, and the second one is not noticed.
 
 Speedy validates the strategy against the field's column type at startup and fails fast on a
 mismatch (e.g. `RANDOM` on a numeric column).
@@ -99,6 +102,8 @@ If-Match: W/"3f29c1a0-...-9e2b"
 ```
 
 - **Matching tag** — the write proceeds, and the response carries the **new** `ETag`.
+- **Concurrent writes** — the tag is compared as part of the `UPDATE` or `DELETE` statement. If several clients send the
+  same tag at the same time, one succeeds and the others get `412`.
 - **Stale tag, or the row doesn't exist** — `412 Precondition Failed`.
 - **`If-Match: *`** — succeeds if the row exists, `412` if it doesn't.
 - **Multi-item batch with `If-Match`** — `400 Bad Request` (ambiguous).
@@ -112,6 +117,9 @@ If-Match: W/"3f29c1a0-...-9e2b"
     "timestamp": "2026-05-28T13:45:00"
 }
 ```
+
+A custom `SpeedyBackend` has to implement `updateIfVersion` and `deleteIfVersion` to support `If-Match`. Without them such
+a request fails instead of being carried out unprotected.
 
 See [Exception Handling](exception-handling.md) for how `412`/`400` fit the general error-mapping
 pipeline.
