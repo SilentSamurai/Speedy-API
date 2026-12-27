@@ -19,8 +19,11 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import static com.github.silent.samurai.speedy.policy.PolicyBuilder.denyByDefault;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -79,6 +82,53 @@ class SensitiveFieldPolicyTest {
         assertTrue(employee.has("id"));
         assertTrue(employee.has("name"));
         assertFalse(employee.has("salary"));
+    }
+
+    /// PATCH and PUT return the saved row, which is a read like any other: a field the caller cannot
+    /// read stays hidden there too, whether or not the request wrote it.
+    @Test
+    void updateAndReplaceResponsesOmitTheDeniedSensitiveField() throws Exception {
+        String employeeId = createScratchEmployee("John Roe", 72000.0);
+        SpeedyAuthContext authContext = denyByDefault()
+                .allow("read-all-employee-fields", PermissionType.READ, "Employee.*")
+                .deny("hide-salary", PermissionType.READ, "Employee.salary")
+                .allow("rename-employees", PermissionType.UPDATE, "Employee.name")
+                .allow("replace-employees", PermissionType.REPLACE, "Employee.*")
+                .build();
+        String url = operationUrl("Employee", SpeedyEndpoint.UPDATE);
+
+        try {
+            mvc.perform(patch(url)
+                            .with(withPolicy(authContext))
+                            .content("{\"id\":\"" + employeeId + "\",\"name\":\"Patched\"}")
+                            .contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.payload[0].id").value(employeeId))
+                    .andExpect(jsonPath("$.payload[0].name").value("Patched"))
+                    .andExpect(jsonPath("$.payload[0].salary").doesNotExist());
+
+            mvc.perform(put(url)
+                            .with(withPolicy(authContext))
+                            .content("{\"id\":\"" + employeeId + "\",\"name\":\"Replaced\",\"salary\":1.0}")
+                            .contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.payload[0].name").value("Replaced"))
+                    .andExpect(jsonPath("$.payload[0].salary").doesNotExist());
+        } finally {
+            // The read test in this class expects to see only the employee it created itself.
+            deleteScratchEmployee(employeeId);
+        }
+    }
+
+    private void deleteScratchEmployee(String id) throws Exception {
+        SpeedyAuthContext authContext = denyByDefault()
+                .allow("scratch-delete", PermissionType.DELETE, "Employee.*")
+                .build();
+        mvc.perform(delete(operationUrl("Employee", SpeedyEndpoint.DELETE))
+                        .with(withPolicy(authContext))
+                        .content("[{\"id\":\"" + id + "\"}]")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
     }
 
     /// Creates a throwaway Employee with an explicit creation policy, so this test doesn't need to

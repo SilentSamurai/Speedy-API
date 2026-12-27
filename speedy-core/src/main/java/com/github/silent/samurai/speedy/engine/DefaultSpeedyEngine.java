@@ -153,7 +153,7 @@ public class DefaultSpeedyEngine implements SpeedyEngine {
                 new SpeedyActionCheckHandler(PermissionType.CREATE),
                 new CreateRequestPolicyHandler(),
                 new IsBulkEnableCheckHandler(BulkOperation.CREATE),
-                // missing handler for checking if key exists in db
+                new AbsentInDbCheckHandler(), // after authorization: the answer discloses which keys exist
                 new EtagStampHandler(),
                 new CreatePreEventHandler(),
                 new RequestValidationHandler(SpeedyRequestType.CREATE),
@@ -174,6 +174,7 @@ public class DefaultSpeedyEngine implements SpeedyEngine {
                 new RequestValidationHandler(SpeedyRequestType.UPDATE),
                 new UpdateHandler(),
                 new WriteEtagHandler(),
+                new ReadFieldFilterHandler(), // the saved row is returned, so it is a read too
                 new TailHandler()
         );
         // PUT has its own static and request-policy permission; bulk is independently toggled
@@ -191,6 +192,7 @@ public class DefaultSpeedyEngine implements SpeedyEngine {
                 new RequestValidationHandler(SpeedyRequestType.REPLACE),
                 new ReplaceHandler(),
                 new WriteEtagHandler(),
+                new ReadFieldFilterHandler(), // the saved row is returned, so it is a read too
                 new TailHandler()
         );
         deleteChain = List.of(

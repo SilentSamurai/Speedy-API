@@ -10,7 +10,6 @@ import com.github.silent.samurai.speedy.interfaces.Handler;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
-import com.github.silent.samurai.speedy.interfaces.query.BinaryCondition;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
 import com.github.silent.samurai.speedy.interfaces.query.OrderBy;
@@ -18,11 +17,11 @@ import com.github.silent.samurai.speedy.interfaces.query.SpeedyQuery;
 import com.github.silent.samurai.speedy.models.SpeedyQueryImpl;
 import com.github.silent.samurai.speedy.policy.PolicyEngine;
 import com.github.silent.samurai.speedy.policy.PolicyTarget;
+import com.github.silent.samurai.speedy.policy.condition.ConditionFields;
 import com.github.silent.samurai.speedy.policy.condition.ConditionResolver;
 import com.github.silent.samurai.speedy.policy.model.PolicyEffect;
 import com.github.silent.samurai.speedy.utils.ReadQueryResolver;
 
-import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -56,8 +55,7 @@ public class ReadQueryPolicyHandler implements Handler {
 
     private void enforceReferencedFieldAccess(PolicyEngine engine, SpeedyQuery query)
             throws BadRequestException {
-        Set<FieldMetadata> referenced = new LinkedHashSet<>();
-        collectFields(query.getWhere(), referenced);
+        Set<FieldMetadata> referenced = ConditionFields.referencedBy(query.getWhere());
         for (OrderBy orderBy : query.getOrderByList()) {
             referenced.add(orderBy.getField().getMetadataForParsing());
         }
@@ -89,19 +87,6 @@ public class ReadQueryPolicyHandler implements Handler {
         Condition resolved = ConditionResolver.resolve(where, variables);
         if (resolved != where) {
             ((SpeedyQueryImpl) query).setWhere((BooleanCondition) resolved);
-        }
-    }
-
-    private void collectFields(Condition condition, Set<FieldMetadata> out) {
-        if (condition == null) {
-            return;
-        }
-        if (condition instanceof BooleanCondition booleanCondition) {
-            for (Condition subCondition : booleanCondition.getConditions()) {
-                collectFields(subCondition, out);
-            }
-        } else if (condition instanceof BinaryCondition binaryCondition) {
-            out.add(binaryCondition.getField().getMetadataForParsing());
         }
     }
 }

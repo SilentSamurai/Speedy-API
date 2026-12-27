@@ -263,6 +263,8 @@ class PolicyIntegrationTest {
 
         SpeedyAuthContext replaceOnly = denyByDefault()
                 .allow("replace-category-name", PermissionType.REPLACE, "Category.name")
+                // The response is filtered by READ policy, so seeing the new name back needs a grant.
+                .allow("read-category-name", PermissionType.READ, "Category.name")
                 .build();
 
         mvc.perform(put(url)
@@ -518,6 +520,182 @@ class PolicyIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("update not allowed for Category"));
+    }
+
+    /// A PATCH that supplies no writable field has no field for the per-field check to reject, so
+    /// the row itself must be one the caller may update — otherwise it would fire update events and
+    /// refresh the version of a row outside the caller's scope, and echo that row back.
+    @Test
+    void updateWithoutWritableFieldsStillRequiresAnUpdatableRow() throws Exception {
+        SpeedyAuthContext authContext = denyByDefault()
+                .principalId("cat-1-1")
+                .allow("read-category-name", PermissionType.READ, "Category.name")
+                .allow("change-own-categories", PermissionType.UPDATE, "Category.name",
+                        fieldEquals("name", variable("principal.id")))
+                .build();
+        int preUpdateEventsBefore = EntityEvents.PRE_UPDATE_CATEGORY_COUNTER.get();
+
+        mvc.perform(patch(operationUrl("Category", SpeedyEndpoint.UPDATE))
+                        .with(withPolicy(authContext))
+                        .content("{\"id\":\"2\"}")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("update not allowed for Category"));
+        assertEquals(preUpdateEventsBefore, EntityEvents.PRE_UPDATE_CATEGORY_COUNTER.get(),
+                "a policy rejection must occur before any PRE_UPDATE event fires");
+
+        mvc.perform(patch(operationUrl("Category", SpeedyEndpoint.UPDATE))
+                        .with(withPolicy(authContext))
+                        .content("{\"id\":\"1\"}")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payload[0].name").value("cat-1-1"));
+    }
+
+    /// The right-hand side of a `$field` comparison reads its field just as the left-hand side
+    /// does: comparing a readable field against a hidden one would reveal the hidden value.
+    @Test
+    void fieldReferenceToAnUnreadableFieldIsRejectedInGetAndQuery() throws Exception {
+        SpeedyAuthContext authContext = denyByDefault()
+                .allow("read-products", PermissionType.READ, "Product.*")
+                .deny("hide-description", PermissionType.READ, "Product.description")
+                .build();
+        String message = "Field 'description' cannot be used in a filter or sort";
+
+        mvc.perform(post(queryUrl("Product"))
+                        .with(withPolicy(authContext))
+                        .content("""
+                                {"$from":"Product","$where":{"$or":[{"name":{"$gt":"$description"}}]}}
+                                """)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(message));
+
+        mvc.perform(get(SpeedyConstants.URI + "/Product?name=$description")
+                        .with(withPolicy(authContext))
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(message));
+    }
+
+    @Test
+    void fieldReferenceToAReadableFieldIsAllowed() throws Exception {
+        SpeedyAuthContext authContext = denyByDefault()
+                .allow("read-name", PermissionType.READ, "Product.name")
+                .allow("read-description", PermissionType.READ, "Product.description")
+                .build();
+
+        mvc.perform(post(queryUrl("Product"))
+                        .with(withPolicy(authContext))
+                        .content("""
+                                {"$from":"Product","$where":{"name":{"$ne":"$description"}}}
+                                """)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCount").value(7));
+    }
+
+    /// The write-condition oracle guard covers both sides of a comparison, so a rule cannot gate a
+    /// write on an unreadable field by naming it as the `$field` operand.
+    @Test
+    void updateGatedOnAnUnreadableFieldReferenceIsRejectedAsMisconfiguration() throws Exception {
+        SpeedyAuthContext authContext = denyByDefault()
+                .allow("read-name", PermissionType.READ, "Product.name")
+                .allow("update-gated-on-description", PermissionType.UPDATE, "Product.name",
+                        new QueryCondition(Map.of("name", Map.of("$ne", "$description"))))
+                .build();
+
+        mvc.perform(patch(operationUrl("Product", SpeedyEndpoint.UPDATE))
+                        .with(withPolicy(authContext))
+                        .content("{\"id\":\"1\",\"name\":\"renamed\"}")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message")
+                        .value("Field 'description' is used in a policy update condition but is not readable"));
+    }
+
+    /// Whether a key is already taken is only disclosed to a caller who may create: without that
+    /// grant an existing and an unused key must be indistinguishable.
+    @Test
+    void createDoesNotRevealExistingKeysToACallerWithoutTheGrant() throws Exception {
+        SpeedyAuthContext noGrants = denyByDefault().build();
+        for (String id : List.of("1", "unused-category-id")) {
+            mvc.perform(post(operationUrl("Category", SpeedyEndpoint.CREATE))
+                            .with(withPolicy(noGrants))
+                            .content("[{\"id\":\"" + id + "\",\"name\":\"probe\"}]")
+                            .contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("create not allowed for Category"));
+        }
+
+        SpeedyAuthContext mayCreate = denyByDefault()
+                .allow("create-categories", PermissionType.CREATE, "Category.*")
+                .build();
+        mvc.perform(post(operationUrl("Category", SpeedyEndpoint.CREATE))
+                        .with(withPolicy(mayCreate))
+                        .content("[{\"id\":\"1\",\"name\":\"probe\"}]")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Entity already present."));
+    }
+
+    /// PUT resets the nullable fields it omits, so leaving a field out writes to it just as naming it
+    /// does. A caller without the grant must not be able to erase a value that way; PATCH leaves
+    /// omitted fields alone and is unaffected.
+    @Test
+    void replaceCannotClearAnOmittedFieldTheCallerMayNotWrite() throws Exception {
+        String key = "\"productId\":\"1\",\"effectiveAt\":\"2032-01-01T00:00:00\"";
+        String url = operationUrl("PriceHistory", SpeedyEndpoint.UPDATE);
+        String priceOnly = "{" + key + ",\"price\":2.0}";
+        SpeedyAuthContext unrestricted = PolicyBuilder.allowByDefault().build();
+        SpeedyAuthContext mayWritePrice = denyByDefault()
+                .allow("read-prices", PermissionType.READ, "PriceHistory.*")
+                .allow("replace-price", PermissionType.REPLACE, "PriceHistory.price")
+                .allow("update-price", PermissionType.UPDATE, "PriceHistory.price")
+                .build();
+        SpeedyAuthContext mayWritePriceAndNote = denyByDefault()
+                .allow("read-prices", PermissionType.READ, "PriceHistory.*")
+                .allow("replace-price", PermissionType.REPLACE, "PriceHistory.price")
+                .allow("replace-note", PermissionType.REPLACE, "PriceHistory.note")
+                .build();
+        mvc.perform(post(operationUrl("PriceHistory", SpeedyEndpoint.CREATE))
+                        .with(withPolicy(unrestricted))
+                        .content("[{" + key + ",\"price\":1.0,\"note\":\"keep me\"}]")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+
+        try {
+            mvc.perform(put(url)
+                            .with(withPolicy(mayWritePrice))
+                            .content(priceOnly)
+                            .contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message")
+                            .value("Field 'note' not permitted on replace (omitting it would clear it)"));
+
+            mvc.perform(patch(url)
+                            .with(withPolicy(mayWritePrice))
+                            .content(priceOnly)
+                            .contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.payload[0].price").value(2.0))
+                    .andExpect(jsonPath("$.payload[0].note").value("keep me"));
+
+            // Fields the server manages (the @SpeedyETag token) or never writes (the read-only
+            // product association) are not cleared, so they need no grant of their own.
+            mvc.perform(put(url)
+                            .with(withPolicy(mayWritePriceAndNote))
+                            .content(priceOnly)
+                            .contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.payload[0].note").isEmpty());
+        } finally {
+            mvc.perform(delete(operationUrl("PriceHistory", SpeedyEndpoint.DELETE))
+                            .with(withPolicy(unrestricted))
+                            .content("[{" + key + "}]")
+                            .contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk());
+        }
     }
 
     /// Creates a throwaway Category with an explicit creation policy, so tests that
