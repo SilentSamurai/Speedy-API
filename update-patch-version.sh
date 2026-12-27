@@ -1,73 +1,93 @@
 #!/bin/bash
+#
+# Sets the version of the next release in every pom.xml.
+#
+#   major.minor  comes from the root pom.xml. Only people change it.
+#   patch        is one more than the highest v<major>.<minor>.* tag, so every release raises it by itself.
+#
+# After a change to a new major or minor, such as 3.2.0, there is no tag for it yet and the version in pom.xml is
+# released as it stands.
+#
+# Usage: update-patch-version.sh [--dry-run]     --dry-run prints the version and changes nothing
 
-# === CONFIGURATION ===
-GROUP_ID="com.github.silentsamurai"
+set -euo pipefail
+
 ARTIFACT_ID="speedy-api-parent"
+ATTEMPTS=4
+RETRY_DELAY="${RETRY_DELAY:-10}"
 
-# Convert groupId dots to slashes for Maven Central URL path
-ENCODED_GROUP_ID=$(echo "$GROUP_ID" | sed 's/\./\//g')
-ENCODED_ARTIFACT_ID=$ARTIFACT_ID
+DRY_RUN=false
+if [[ "${1:-}" == "--dry-run" ]]; then
+    DRY_RUN=true
+elif [[ $# -gt 0 ]]; then
+    echo "❌ Unknown argument: $1" >&2
+    exit 2
+fi
 
-echo "Fetching latest version of $GROUP_ID:$ARTIFACT_ID from Maven Central..."
+cd "$(dirname "$0")"
 
-# === CHECK DEPENDENCIES ===
-if ! command -v mvn &> /dev/null; then
-    echo "❌ Error: Maven (mvn) is required but not installed or not in PATH."
+# Runs a command again when it fails, for short network failures. Its error output stays visible.
+retry() {
+    local attempt
+    for ((attempt = 1; attempt <= ATTEMPTS; attempt++)); do
+        if "$@"; then
+            return 0
+        fi
+        echo "⚠️  Attempt $attempt of $ATTEMPTS failed: $*" >&2
+        if ((attempt < ATTEMPTS)); then
+            sleep "$((RETRY_DELAY * attempt))"
+        fi
+    done
+    return 1
+}
+
+# === MAJOR AND MINOR: FROM pom.xml ===
+# Read without Maven, which would have to download a plugin first.
+POM_VERSION=$(sed -n "/<artifactId>$ARTIFACT_ID<\/artifactId>/,/<\/version>/s:.*<version>\(.*\)</version>.*:\1:p" pom.xml)
+
+NUMBER='(0|[1-9][0-9]*)'
+if [[ ! "$POM_VERSION" =~ ^$NUMBER\.$NUMBER\.$NUMBER(-SNAPSHOT)?$ ]]; then
+    echo "❌ The version in pom.xml must look like 3.1.0 or 3.1.0-SNAPSHOT, but is: '$POM_VERSION'" >&2
     exit 1
 fi
+MAJOR="${BASH_REMATCH[1]}"
+MINOR="${BASH_REMATCH[2]}"
+PATCH="${BASH_REMATCH[3]}"
+echo "Version in pom.xml: $POM_VERSION"
 
-# === FETCH LATEST VERSION FROM MAVEN CENTRAL ===
-METADATA_URL="https://repo1.maven.org/maven2/$ENCODED_GROUP_ID/$ENCODED_ARTIFACT_ID/maven-metadata.xml"
-echo "🔍 Fetching from URL: $METADATA_URL"
-
-# Fetch the metadata XML and extract the latest version
-LATEST_VERSION=$(curl -s "$METADATA_URL" | grep -o '<latest>[^<]*</latest>' | sed 's/<latest>\(.*\)<\/latest>/\1/')
-
-if [[ -z "$LATEST_VERSION" || "$LATEST_VERSION" == "null" ]]; then
-  echo "⚠️  Could not fetch latest version from Maven Central."
-  echo "   This might be the first release or the artifact doesn't exist yet."
-  echo "   Using current local version as base..."
-  
-  # Get current local version
-  CURRENT_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout 2>/dev/null)
-  if [[ $? -ne 0 ]]; then
-    echo "❌ Error: Could not read current project version from pom.xml"
-    exit 1
-  fi
-  
-  echo "Current local version: $CURRENT_VERSION"
-  echo "Using this as the base version for incrementing..."
-  
-  # Use current version as the base
-  LATEST_VERSION=$CURRENT_VERSION
-fi
-
-echo "Latest version found: $LATEST_VERSION"
-
-# === GET CURRENT LOCAL VERSION ===
-CURRENT_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout 2>/dev/null)
-if [[ $? -ne 0 ]]; then
-    echo "❌ Error: Could not read current project version from pom.xml"
+# === PATCH: FROM THE RELEASE TAGS ===
+# If the tags cannot be read, stop. A guessed version could be one that is already published.
+if ! TAGS=$(retry git ls-remote --tags --refs origin "refs/tags/v$MAJOR.$MINOR.*"); then
+    echo "❌ Could not read the release tags" >&2
     exit 1
 fi
+LAST_PATCH=$(sed -nE "s:.*refs/tags/v$MAJOR\.$MINOR\.$NUMBER\$:\1:p" <<< "$TAGS" | sort -n | tail -n 1)
 
-echo "Current local version: $CURRENT_VERSION"
-
-# === PARSE AND INCREMENT PATCH VERSION ===
-IFS='.' read -r MAJOR MINOR PATCH <<< "$LATEST_VERSION"
-if [[ -z "$MAJOR" || -z "$MINOR" || -z "$PATCH" ]]; then
-  echo "❌ Invalid version format: $LATEST_VERSION"
-  exit 1
-fi
-
-NEW_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
-echo "Proposed new patch version: $NEW_VERSION"
-
-# === SET NEW VERSION LOCALLY ===
-echo "Updating all modules to version $NEW_VERSION ..."
-if mvn versions:set -DnewVersion="$NEW_VERSION" -DprocessAllModules=true -DgenerateBackupPoms=false; then
-    echo "✅ Successfully updated all modules to $NEW_VERSION"
+if [[ -n "$LAST_PATCH" ]]; then
+    echo "Last release: $MAJOR.$MINOR.$LAST_PATCH"
+    if ((LAST_PATCH >= PATCH)); then
+        PATCH=$((LAST_PATCH + 1))
+    fi
 else
-    echo "❌ Failed to update versions. Please check the Maven output above."
+    echo "No release of $MAJOR.$MINOR yet"
+fi
+
+NEW_VERSION="$MAJOR.$MINOR.$PATCH"
+echo "Next version: $NEW_VERSION"
+
+if [[ "$DRY_RUN" == true ]]; then
+    exit 0
+fi
+
+# === SET THE VERSION IN ALL MODULES ===
+if ! retry mvn --no-transfer-progress --batch-mode versions:set \
+    -DnewVersion="$NEW_VERSION" -DprocessAllModules=true -DgenerateBackupPoms=false; then
+    echo "❌ Could not set the version in the pom.xml files" >&2
     exit 1
+fi
+echo "✅ All modules set to $NEW_VERSION"
+
+# Later workflow steps read the version from here
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
 fi
