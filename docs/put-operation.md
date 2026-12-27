@@ -32,7 +32,9 @@ value.
 
 Here only `name` changes; `address`, `email`, `phoneNo`, etc. are untouched.
 
-A field sent as `null` counts as omitted and also keeps its value. To clear a field, use PUT.
+A field sent as `null` counts as omitted: it keeps its value, and the caller needs no permission for it. This is
+deliberate. Client libraries generated from the [OpenAPI document](api-docs.md) often send `null` for every field the
+caller left unset, and those fields must not be erased. To clear a field, use PUT.
 
 ## PUT — full replace
 
@@ -40,7 +42,8 @@ The payload is treated as the **complete representation** of the resource:
 
 - **All required fields must be present** — a missing required field is rejected with `400`.
 - **Omitted nullable non-key fields are reset to `null`** (columns that are read-only or
-  database-generated are left as-is).
+  database-generated are left as-is). A field sent as `null` counts as omitted here too, so a client that sends `null`
+  for unset fields should use PATCH for partial changes.
 - The operation is **idempotent** — applying the same body twice yields the same state.
 - **The caller needs permission for everything that is written**, and that includes the fields PUT clears. If a policy
   does not grant `REPLACE` on a nullable field, a PUT that omits it is rejected with `403` rather than erasing it. Use

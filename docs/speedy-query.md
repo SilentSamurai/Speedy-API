@@ -124,13 +124,18 @@ Each returns a Jackson `ObjectNode` wrapping a single operator key, to be passed
 | `$lte`       | `lte(Object)`          | `condition("quantity", lte(10))`|
 | `$in`        | `in(Object...)`        | `condition("role", in("admin", "user"))` |
 | `$nin`       | `nin(Object...)`       | `condition("status", nin("deleted", "archived"))` |
-| `$matches`   | `matches(Object)`      | `condition("name", matches("*john*"))` |
+| `$matches`   | `matches(Object)`      | `condition("name", matches("john*"))` |
+| `$matches`   | `contains(Object)`     | `condition("name", contains("john"))` |
 | `$between`   | `between(low, high)`   | `condition("cost", between(10, 50))` |
 | `$isnull`    | `isnull()`             | `condition("modifiedAt", isnull())` |
 | `$isnotnull` | `isnotnull()`          | `condition("createdAt", isnotnull())` |
 
 **Wildcard syntax for `$matches`:** `*` matches zero or more characters, `?` matches exactly one. Every other character
 matches itself.
+
+`contains(text)` finds the text anywhere in the field: `contains("john")` sends `{"$matches": "*john*"}`. It throws
+`IllegalArgumentException` if the value is not text, or holds `*` or `?`, because `$matches` cannot search for those two
+characters literally. Check for them before passing on what a user typed.
 
 Put one operator in each `condition(...)`. To apply several to the same field, combine them with `and(...)`:
 `condition("age", and(gte(18), lt(65)))`.
