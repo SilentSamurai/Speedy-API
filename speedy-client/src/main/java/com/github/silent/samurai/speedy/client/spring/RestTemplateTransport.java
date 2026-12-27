@@ -12,6 +12,7 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -61,8 +62,9 @@ public class RestTemplateTransport implements SpeedyTransport {
                     ? new HttpEntity<>(request.body(), headers)
                     : new HttpEntity<>(headers);
 
+            // As a URI, not a String: RestTemplate treats a String as a template and encodes it again.
             ResponseEntity<String> response = restTemplate.exchange(
-                    request.url(), method, entity, String.class);
+                    URI.create(request.url()), method, entity, String.class);
 
             Map<String, List<String>> responseHeaders = new HashMap<>();
             response.getHeaders().forEach((key, values) ->

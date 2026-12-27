@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -67,7 +68,8 @@ public class MockMvcTransport implements SpeedyTransport {
     private MockHttpServletRequestBuilder buildRequest(SpeedyRequest request) {
         MockHttpServletRequestBuilder builder;
         String method = request.method().toUpperCase();
-        String url = request.url();
+        // As a URI, not a String: MockMvc treats a String as a template and encodes it again.
+        URI url = URI.create(request.url());
 
         switch (method) {
             case "GET" -> builder = MockMvcRequestBuilders.get(url);

@@ -8,6 +8,8 @@ import java.util.Map;
 /**
  * Immutable value object representing an HTTP request to the Speedy API.
  *
+ * <p>{@code url} is a complete, already percent-encoded URL.
+ *
  * <p>Mutation methods ({@link #withHeader}, {@link #withHeaders}) return new instances
  * — the original is unchanged. This enables safe interceptor chaining.
  */

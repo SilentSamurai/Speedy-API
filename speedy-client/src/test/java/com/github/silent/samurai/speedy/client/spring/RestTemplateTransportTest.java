@@ -13,11 +13,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.*;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.client.response.MockRestResponseCreators;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
@@ -71,7 +74,7 @@ class RestTemplateTransportTest {
             ResponseEntity<String> responseEntity = new ResponseEntity<>(
                     responseBody, responseHeaders, HttpStatus.OK);
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     any(HttpEntity.class), eq(String.class)))
                     .thenReturn(responseEntity);
 
@@ -93,7 +96,7 @@ class RestTemplateTransportTest {
             ResponseEntity<String> responseEntity = new ResponseEntity<>(
                     "{\"id\":\"new\"}", HttpStatus.CREATED);
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     any(HttpEntity.class), eq(String.class)))
                     .thenReturn(responseEntity);
 
@@ -110,7 +113,7 @@ class RestTemplateTransportTest {
         void shouldHandleNoContent() throws IOException {
             ResponseEntity<String> responseEntity = new ResponseEntity<>(HttpStatus.NO_CONTENT);
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     any(HttpEntity.class), eq(String.class)))
                     .thenReturn(responseEntity);
 
@@ -140,7 +143,7 @@ class RestTemplateTransportTest {
             when(exception.getResponseBodyAsString()).thenReturn(errorBody);
             when(exception.getResponseHeaders()).thenReturn(errorHeaders);
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     any(HttpEntity.class), eq(String.class)))
                     .thenThrow(exception);
 
@@ -165,7 +168,7 @@ class RestTemplateTransportTest {
             when(exception.getResponseBodyAsString()).thenReturn(errorBody);
             when(exception.getResponseHeaders()).thenReturn(null);
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     any(HttpEntity.class), eq(String.class)))
                     .thenThrow(exception);
 
@@ -187,7 +190,7 @@ class RestTemplateTransportTest {
             when(exception.getResponseBodyAsString()).thenReturn(null);
             when(exception.getResponseHeaders()).thenReturn(null);
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     any(HttpEntity.class), eq(String.class)))
                     .thenThrow(exception);
 
@@ -209,7 +212,7 @@ class RestTemplateTransportTest {
         void shouldPropagateRestClientException() {
             RestClientException cause = new RestClientException("Connection refused");
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     any(HttpEntity.class), eq(String.class)))
                     .thenThrow(cause);
 
@@ -232,7 +235,7 @@ class RestTemplateTransportTest {
 
             ArgumentCaptor<HttpEntity<String>> entityCaptor = ArgumentCaptor.forClass(HttpEntity.class);
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     entityCaptor.capture(), eq(String.class)))
                     .thenReturn(responseEntity);
 
@@ -257,7 +260,7 @@ class RestTemplateTransportTest {
 
             ArgumentCaptor<HttpEntity<String>> entityCaptor = ArgumentCaptor.forClass(HttpEntity.class);
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     entityCaptor.capture(), eq(String.class)))
                     .thenReturn(responseEntity);
 
@@ -279,7 +282,7 @@ class RestTemplateTransportTest {
 
             ArgumentCaptor<HttpEntity<String>> entityCaptor = ArgumentCaptor.forClass(HttpEntity.class);
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     entityCaptor.capture(), eq(String.class)))
                     .thenReturn(responseEntity);
 
@@ -302,7 +305,7 @@ class RestTemplateTransportTest {
 
             ArgumentCaptor<HttpEntity<String>> entityCaptor = ArgumentCaptor.forClass(HttpEntity.class);
 
-            when(restTemplate.exchange(any(String.class), any(HttpMethod.class),
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
                     entityCaptor.capture(), eq(String.class)))
                     .thenReturn(responseEntity);
 
@@ -317,11 +320,25 @@ class RestTemplateTransportTest {
         }
 
         @Test
+        @DisplayName("should not encode an encoded URL again")
+        void shouldSendTheUrlAsGiven() throws IOException {
+            String url = "http://localhost/speedy/v1/User?name=R%26D%20%7Bx%7D";
+            RestTemplate realTemplate = new RestTemplate();
+            MockRestServiceServer server = MockRestServiceServer.bindTo(realTemplate).build();
+            server.expect(request -> assertEquals(url, request.getURI().toString()))
+                    .andRespond(MockRestResponseCreators.withSuccess("ok", MediaType.TEXT_PLAIN));
+
+            new RestTemplateTransport(realTemplate).send(new SpeedyRequest("GET", url, Map.of(), null));
+
+            server.verify();
+        }
+
+        @Test
         @DisplayName("should forward method and URL correctly")
         void shouldForwardMethodAndUrl() throws IOException {
             ResponseEntity<String> responseEntity = new ResponseEntity<>("ok", HttpStatus.OK);
 
-            when(restTemplate.exchange(eq("http://localhost/resource"),
+            when(restTemplate.exchange(eq(URI.create("http://localhost/resource")),
                     eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
                     .thenReturn(responseEntity);
 
@@ -331,7 +348,7 @@ class RestTemplateTransportTest {
             SpeedyRawResponse response = transport.send(request);
 
             assertEquals(200, response.statusCode());
-            verify(restTemplate).exchange(eq("http://localhost/resource"),
+            verify(restTemplate).exchange(eq(URI.create("http://localhost/resource")),
                     eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class));
         }
     }
