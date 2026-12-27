@@ -86,11 +86,19 @@ public class JooqQueryBuilder {
             throw new BadRequestException("only text values are supported for $matches.");
         }
         Field<Object> path = getPath(bCondition.getField());
-        String rawValue = speedyValue.asText()
-                .replaceAll("%", "\\\\%")
-                .replaceAll("_", "\\\\_")
-                .replaceAll("\\*", "%");
-        return path.like(DSL.value(rawValue)).escape('\\');
+        return path.like(DSL.value(toLikePattern(speedyValue.asText()))).escape('\\');
+    }
+
+    /// Translates a {@code $matches} pattern to LIKE: {@code *} is any run of characters and
+    /// {@code ?} exactly one. Everything LIKE itself treats as special is escaped, starting with the
+    /// escape character, so it matches literally.
+    private static String toLikePattern(String pattern) {
+        return pattern
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+                .replace('*', '%')
+                .replace('?', '_');
     }
 
     org.jooq.Condition equalPredicate(BinaryCondition bCondition) throws SpeedyHttpException {

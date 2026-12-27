@@ -20,14 +20,17 @@ import org.springframework.util.unit.DataSize;
 @ConfigurationProperties(prefix = "speedy.api")
 public class SpeedyApiAutoConfiguration {
 
-    private DataSize maxRequestBodySize = DataSize.ofMegabytes(1);
-    private int maxQueryStringLength = 2048;
-    private int maxFilterCount = 100;
+    /// Request limits. Left {@code null} unless the property is set, in which case it takes
+    /// precedence over the same limit on {@link ISpeedyConfiguration}.
+    private DataSize maxRequestBodySize;
+    private Integer maxQueryStringLength;
+    private Integer maxFilterCount;
 
     @Bean
     @ConditionalOnBean(ISpeedyConfiguration.class)
     public SpeedyFactory speedyFactory(ISpeedyConfiguration speedyConfiguration) throws SpeedyHttpException {
-        return new SpeedyFactory(speedyConfiguration, maxRequestBodySize.toBytes());
+        return new SpeedyFactory(new PropertyLimitedConfiguration(
+                speedyConfiguration, maxRequestBodySize, maxQueryStringLength, maxFilterCount));
     }
 
     @Bean

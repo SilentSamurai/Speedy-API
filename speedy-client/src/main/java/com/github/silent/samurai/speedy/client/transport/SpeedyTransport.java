@@ -8,6 +8,9 @@ import java.io.IOException;
  *
  * <p>The transport MUST:
  * <ul>
+ *   <li>Send {@link SpeedyRequest#url()} exactly as given. It is already percent-encoded, and an
+ *       HTTP library that takes URL templates would encode it a second time, so pass it as a
+ *       {@link java.net.URI}</li>
  *   <li>Forward all headers from {@link SpeedyRequest#headers()} to the HTTP request</li>
  *   <li>Default {@code Content-Type: application/json;charset=UTF-8} when the request body is
  *       non-null and the request carries no {@code Content-Type} header — never override one

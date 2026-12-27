@@ -9,6 +9,7 @@ import com.github.silent.samurai.speedy.client.format.JsonFormat;
 import com.github.silent.samurai.speedy.client.format.SpeedyFormat;
 import com.github.silent.samurai.speedy.client.internal.FieldUtil;
 import com.github.silent.samurai.speedy.client.internal.FormatHeaders;
+import com.github.silent.samurai.speedy.client.internal.GetQueryString;
 import com.github.silent.samurai.speedy.client.internal.PathBuilder;
 import com.github.silent.samurai.speedy.client.internal.RequestSender;
 import com.github.silent.samurai.speedy.client.internal.ResponseParser;
@@ -107,7 +108,7 @@ public class GetBuilder {
      */
     public SpeedyResult execute() {
         String url = paths.entityPath(entity);
-        String queryString = buildQueryString();
+        String queryString = GetQueryString.of(pkNode, selectFields, pageSize, pageNo, expandRelations);
         if (!queryString.isEmpty()) {
             url = url + "?" + queryString;
         }
@@ -118,38 +119,5 @@ public class GetBuilder {
         } catch (IOException e) {
             throw new SpeedyConnectionException("Get request failed: " + e.getMessage(), e);
         }
-    }
-
-    private String buildQueryString() {
-        StringBuilder sb = new StringBuilder();
-
-        Iterator<Map.Entry<String, com.fasterxml.jackson.databind.JsonNode>> fields = pkNode.fields();
-        while (fields.hasNext()) {
-            Map.Entry<String, com.fasterxml.jackson.databind.JsonNode> entry = fields.next();
-            if (!sb.isEmpty()) sb.append("&");
-            sb.append(entry.getKey()).append("=").append(entry.getValue().asText());
-        }
-
-        if (!selectFields.isEmpty()) {
-            if (!sb.isEmpty()) sb.append("&");
-            sb.append("$select=").append(String.join(",", selectFields));
-        }
-
-        if (pageSize != null) {
-            if (!sb.isEmpty()) sb.append("&");
-            sb.append("$pageSize=").append(pageSize);
-        }
-
-        if (pageNo != null) {
-            if (!sb.isEmpty()) sb.append("&");
-            sb.append("$pageNo=").append(pageNo);
-        }
-
-        if (!expandRelations.isEmpty()) {
-            if (!sb.isEmpty()) sb.append("&");
-            sb.append("$expand=").append(String.join(",", expandRelations));
-        }
-
-        return sb.toString();
     }
 }

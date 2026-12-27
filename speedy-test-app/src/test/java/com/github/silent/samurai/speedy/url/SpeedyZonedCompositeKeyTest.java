@@ -7,6 +7,8 @@ import com.github.silent.samurai.speedy.repositories.SensorReadingRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,16 +28,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 /// {@code TIMESTAMP_WITH_ZONE} / {@code ZONED_DATE_TIME}, a different codec + URL-parse path than the
 /// zone-less {@code LocalDateTime} key in {@code SpeedyFkDateTimeCompositeKeyTest}.
 /// {@link com.github.silent.samurai.speedy.entity.SensorReading} keys on {@code sensorId} (VARCHAR)
-/// + {@code recordedAt} ({@code Instant}). Because a zoned value is parsed from the GET-by-key URL
-/// via {@code ZonedDateTime.parse}, the {@code Z} (UTC) form round-trips, whereas a numeric
-/// {@code +00:00} offset does not (the URL layer turns {@code +} into a space). Driven by the
-/// {@link SpeedyTest} MockMvc facade; {@link #cleanup()} clears created rows between tests.
+/// + {@code recordedAt} ({@code Instant}). A key names an instant, so any way of writing that instant
+/// addresses the row: the {@code Z} form or a numeric offset. Driven by the {@link SpeedyTest} MockMvc
+/// facade; {@link #cleanup()} clears created rows between tests.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK, classes = TestApplication.class)
 @AutoConfigureMockMvc(addFilters = false)
 class SpeedyZonedCompositeKeyTest {
 
     private static final String ENTITY = "SensorReading";
-    /// UTC instant in the {@code Z} form the GET-by-key URL parser accepts.
+    /// The instant most tests use, in the {@code Z} (UTC) form.
     private static final String TS_Z = "2025-03-15T10:30:00Z";
 
     @Autowired
@@ -152,19 +153,16 @@ class SpeedyZonedCompositeKeyTest {
                 .expectBadRequest();
     }
 
-    /// Characterises the zoned URL edge: the same instant written as a numeric {@code +00:00} offset
-    /// instead of {@code Z} cannot address the row via GET-by-key — the URL layer decodes {@code +}
-    /// to a space which the key parser strips, so {@code ZonedDateTime.parse} fails → 400. Writes are
-    /// unaffected (key in body).
-    @Test
-    void getByKey_numericOffsetInsteadOfZ_isRejected() {
+    /// The same instant written with a numeric offset finds the same row. The offset's {@code +} is
+    /// the delicate part: in a query string an unencoded one means a space.
+    @ParameterizedTest
+    @ValueSource(strings = {"2025-03-15T10:30:00+00:00", "2025-03-15T16:00:00+05:30", "2025-03-15T05:30:00-05:00"})
+    void getByKey_numericOffset_findsTheRowOfThatInstant(String sameInstant) {
         create("S1", TS_Z, 21.5, "ok");
 
-        speedy.get(ENTITY)
-                .key("sensorId", "S1")
-                .key("recordedAt", "2025-03-15T10:30:00+00:00") // same instant, numeric offset
-                .execute()
-                .expectBadRequest();
+        SpeedyTestResult result = getByKey("S1", sameInstant)
+                .expectJsonPath("$.payload.length()", equalTo(1));
+        assertSameInstant(TS_Z, result.jsonPath("$.payload[0].recordedAt"));
     }
 
     /* -------------------------------------------------------------------- */

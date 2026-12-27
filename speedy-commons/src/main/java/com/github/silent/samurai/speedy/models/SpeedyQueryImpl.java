@@ -58,7 +58,10 @@ public class SpeedyQueryImpl implements SpeedyQuery {
         return asc;
     }
 
-    public void addPageNo(int pageNo) {
+    public void addPageNo(int pageNo) throws BadRequestException {
+        if (pageNo < 0) {
+            throw new BadRequestException("Page number must be >= 0, got " + pageNo);
+        }
         pageInfo.setPageNo(pageNo);
     }
 

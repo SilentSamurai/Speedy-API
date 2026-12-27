@@ -16,6 +16,7 @@ import com.github.silent.samurai.speedy.jooq.impl.Dialects;
 import com.github.silent.samurai.speedy.models.SpeedyCollection;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.SpeedyEntityKey;
+import org.jooq.BatchBindStep;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.DeleteQuery;
@@ -145,8 +146,35 @@ public class JooqBackend implements SpeedyBackend {
                 populateGeneratedKeys(step, columns, generatedKeys);
             }
         }
-        if (!batch.isEmpty()) {
-            dsl().batch(batch).execute();
+        executeInserts(batch);
+    }
+
+    /// Runs the inserts with bind variables, in order, batching consecutive rows that set the same
+    /// columns.
+    ///
+    /// Handing jOOQ the statements as one batch would inline every value into the SQL, and jOOQ and
+    /// most drivers quote the SQL of a failed statement in their exception, so one duplicate key
+    /// would log whole rows. A row on its own is executed directly for the same reason: the Postgres
+    /// driver spells out the bound values of a failed batch, but not of a single statement.
+    private void executeInserts(List<InsertSetMoreStep<Record>> inserts) {
+        int start = 0;
+        while (start < inserts.size()) {
+            InsertSetMoreStep<Record> first = inserts.get(start);
+            String sql = first.getSQL();
+            int end = start + 1;
+            while (end < inserts.size() && inserts.get(end).getSQL().equals(sql)) {
+                end++;
+            }
+            if (end - start == 1) {
+                first.execute();
+            } else {
+                BatchBindStep rows = dsl().batch(first);
+                for (InsertSetMoreStep<Record> insert : inserts.subList(start, end)) {
+                    rows = rows.bind(insert.getBindValues().toArray());
+                }
+                rows.execute();
+            }
+            start = end;
         }
     }
 

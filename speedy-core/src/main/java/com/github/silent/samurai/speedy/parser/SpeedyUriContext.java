@@ -1,6 +1,7 @@
 package com.github.silent.samurai.speedy.parser;
 
 import com.github.silent.samurai.speedy.enums.ConditionOperator;
+import com.github.silent.samurai.speedy.enums.ValueType;
 import com.github.silent.samurai.speedy.exceptions.BadRequestException;
 import com.github.silent.samurai.speedy.exceptions.NotFoundException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
@@ -56,10 +57,40 @@ public class SpeedyUriContext {
             this.speedyQuery.getConditionFactory().validateQueryFieldNotSensitive(queryField);
             return new Identifier(queryField);
         } else {
-            String literal = symbol.replaceAll("['\" ]", "");
-            Object parsed = javaTypeRegistry.parseString(literal, metadata.getValueType().javaTypeClass());
-            return new Literal(javaTypeRegistry.toSpeedy(parsed, metadata.getValueType()));
+            return new Literal(parseLiteral(metadata, symbol));
         }
+    }
+
+    /// Parses a filter value. A pair of quotes around it is syntax and is removed; whatever is
+    /// inside, including spaces and further quotes, is the value. Types other than text have no use
+    /// for surrounding whitespace, so there it is dropped.
+    private SpeedyValue parseLiteral(FieldMetadata metadata, String symbol) throws SpeedyHttpException {
+        ValueType valueType = metadata.getValueType();
+        String literal = unquote(symbol);
+        if (valueType != ValueType.TEXT) {
+            literal = literal.strip();
+        }
+        return javaTypeRegistry.toSpeedy(javaTypeRegistry.parseString(literal, valueType.javaTypeClass()), valueType);
+    }
+
+    private static String unquote(String symbol) {
+        if (symbol.length() >= 2) {
+            char first = symbol.charAt(0);
+            if ((first == '\'' || first == '"') && symbol.charAt(symbol.length() - 1) == first) {
+                return symbol.substring(1, symbol.length() - 1);
+            }
+        }
+        return symbol;
+    }
+
+    /// Reads a {@code $} parameter that lists field names or paths: comma-separated, repeated, or
+    /// both. Names contain neither quotes nor spaces, so those are dropped wherever they appear.
+    private static List<String> listParameter(SpeedyUriComponents uriComponents, String name) {
+        return uriComponents.getQueryParameters().getOrDefault(name, List.of()).stream()
+                .filter(Objects::nonNull)
+                .flatMap(value -> Arrays.stream(value.replaceAll("['\" ]", "").split(",")))
+                .filter(Predicate.not(String::isEmpty))
+                .toList();
     }
 
     public SpeedyQuery parse() throws SpeedyHttpException {
@@ -80,17 +111,13 @@ public class SpeedyUriContext {
 
     public SpeedyQuery process() throws SpeedyHttpException {
 
-        String sanitizedURI = URLDecoder.decode(requestURI, StandardCharsets.UTF_8);
-        if (sanitizedURI.length() > maxQueryStringLength) {
+        int decodedLength = URLDecoder.decode(requestURI, StandardCharsets.UTF_8).length();
+        if (decodedLength > maxQueryStringLength) {
             throw new BadRequestException(
-                    "Query string length " + sanitizedURI.length() + " exceeds maximum " + maxQueryStringLength);
-        }
-        if (sanitizedURI.contains(SpeedyConstants.URI)) {
-            int indexOf = sanitizedURI.indexOf(SpeedyConstants.URI);
-            sanitizedURI = sanitizedURI.substring(indexOf + SpeedyConstants.URI.length());
+                    "Query string length " + decodedLength + " exceeds maximum " + maxQueryStringLength);
         }
 
-        SpeedyUriComponents uriComponents = SpeedyUriComponents.parseDecoded(sanitizedURI);
+        SpeedyUriComponents uriComponents = SpeedyUriComponents.parse(withoutBasePath(requestURI));
 
         EntityMetadata entityMetadata = this.extractEntity(uriComponents);
         this.actionSuffix = this.extractActionSuffix(uriComponents);
@@ -104,12 +131,22 @@ public class SpeedyUriContext {
         processFilters();
 
         addToOrderList("$orderBy", false);
+        addToOrderList("$orderByAsc", false);
         addToOrderList("$orderByDesc", true);
 
         capturePageInfo(uriComponents);
         captureSelectParams(uriComponents);
 
         return this.speedyQuery;
+    }
+
+    /// Drops everything up to and including the Speedy base path. Looks for it in the path only: a
+    /// filter value may contain the same text.
+    private static String withoutBasePath(String uri) {
+        int queryStart = uri.indexOf('?');
+        String path = queryStart >= 0 ? uri.substring(0, queryStart) : uri;
+        int basePath = path.indexOf(SpeedyConstants.URI);
+        return basePath >= 0 ? uri.substring(basePath + SpeedyConstants.URI.length()) : uri;
     }
 
     private void capturePageInfo(SpeedyUriComponents uriComponents) throws SpeedyHttpException {
@@ -149,38 +186,22 @@ public class SpeedyUriContext {
             }
         }
 
-        if (uriComponents.getQueryParameters().containsKey("$expand")) {
-            String $expand = uriComponents.getFirstQueryParameter("$expand");
-            if ($expand != null) {
-                String[] expands = $expand.replaceAll("['\" ]", "").split(",");
-                for (String exp : expands) {
-                    if (!exp.isEmpty()) {
-                        speedyQuery.addExpand(exp);
-                    }
-                }
-            }
+        for (String expand : listParameter(uriComponents, "$expand")) {
+            speedyQuery.addExpand(expand);
         }
     }
 
     private void captureSelectParams(SpeedyUriComponents uriComponents) throws BadRequestException {
-        if (uriComponents.getQueryParameters().containsKey("$select")) {
-            String $select = uriComponents.getFirstQueryParameter("$select");
-            if ($select != null) {
-                String[] selects = $select.replaceAll("['\" ]", "").split(",");
-                for (String sel : selects) {
-                    if (!sel.isEmpty()) {
-                        if ("$count".equals(sel)) {
-                            speedyQuery.setCountRequest(true);
-                        } else {
-                            speedyQuery.addSelect(sel);
-                        }
-                    }
-                }
+        for (String select : listParameter(uriComponents, "$select")) {
+            if ("$count".equals(select)) {
+                speedyQuery.setCountRequest(true);
+            } else {
+                speedyQuery.addSelect(select);
             }
-            if (speedyQuery.isCountRequest() && !speedyQuery.getSelect().isEmpty()) {
-                throw new BadRequestException(
-                        "$select cannot mix '$count' with field names. Use '$count' alone to request a count.");
-            }
+        }
+        if (speedyQuery.isCountRequest() && !speedyQuery.getSelect().isEmpty()) {
+            throw new BadRequestException(
+                    "$select cannot mix '$count' with field names. Use '$count' alone to request a count.");
         }
     }
 
@@ -259,8 +280,7 @@ public class SpeedyUriContext {
 
                     List<SpeedyValue> speedyValueList = new LinkedList<>();
                     for (String value : valueList) {
-                        Object parsed = javaTypeRegistry.parseString(value.replaceAll("['\" ]", ""), queryField.getMetadataForParsing().getValueType().javaTypeClass());
-                        speedyValueList.add(javaTypeRegistry.toSpeedy(parsed, queryField.getMetadataForParsing().getValueType()));
+                        speedyValueList.add(parseLiteral(queryField.getMetadataForParsing(), value));
                     }
                     SpeedyCollection fieldValue = new SpeedyCollection(speedyValueList);
                     BinaryCondition binaryCondition = conditionFactory.createBiCondition(queryField, ConditionOperator.EQ, new Literal(fieldValue));

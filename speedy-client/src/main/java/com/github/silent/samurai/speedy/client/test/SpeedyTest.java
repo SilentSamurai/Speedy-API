@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.github.silent.samurai.speedy.client.SpeedyResult;
+import com.github.silent.samurai.speedy.client.internal.GetQueryString;
 import com.github.silent.samurai.speedy.client.internal.PathBuilder;
 import com.github.silent.samurai.speedy.client.internal.ResponseParser;
 import com.github.silent.samurai.speedy.client.transport.SpeedyRawResponse;
@@ -14,7 +15,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -264,44 +264,11 @@ public class SpeedyTest {
 
         public SpeedyTestResult execute() {
             String url = paths.entityPath(entity);
-            String qs = buildQueryString();
+            String qs = GetQueryString.of(pkNode, selectFields, pageSize, pageNo, expandRelations);
             if (!qs.isEmpty()) {
                 url = url + "?" + qs;
             }
             return SpeedyTest.this.execute(url, "GET", null, headers);
-        }
-
-        private String buildQueryString() {
-            StringBuilder sb = new StringBuilder();
-
-            Iterator<Map.Entry<String, com.fasterxml.jackson.databind.JsonNode>> fields = pkNode.fields();
-            while (fields.hasNext()) {
-                Map.Entry<String, com.fasterxml.jackson.databind.JsonNode> entry = fields.next();
-                if (sb.length() > 0) sb.append("&");
-                sb.append(entry.getKey()).append("=").append(entry.getValue().asText());
-            }
-
-            if (!selectFields.isEmpty()) {
-                if (sb.length() > 0) sb.append("&");
-                sb.append("$select=").append(String.join(",", selectFields));
-            }
-
-            if (pageSize != null) {
-                if (sb.length() > 0) sb.append("&");
-                sb.append("$pageSize=").append(pageSize);
-            }
-
-            if (pageNo != null) {
-                if (sb.length() > 0) sb.append("&");
-                sb.append("$pageNo=").append(pageNo);
-            }
-
-            if (!expandRelations.isEmpty()) {
-                if (sb.length() > 0) sb.append("&");
-                sb.append("$expand=").append(String.join(",", expandRelations));
-            }
-
-            return sb.toString();
         }
     }
 
