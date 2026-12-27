@@ -98,8 +98,26 @@ public class SpeedyQuery {
         return toJsonNode(values, "$matches");
     }
 
-    public static ObjectNode contains(Object values) {
-        return toJsonNode(values, "$contains");
+    /**
+     * Matches text fields that hold {@code text} anywhere within them. Sent as the
+     * {@code $matches} pattern {@code *text*}.
+     *
+     * @throws IllegalArgumentException if {@code text} is not text, or holds {@code *} or {@code ?}.
+     *                                  Those are wildcards to {@code $matches}, which has no way to
+     *                                  search for them literally; use {@link #matches(Object)} to
+     *                                  search with wildcards.
+     */
+    public static ObjectNode contains(Object text) {
+        JsonNode node = MAPPER.convertValue(text, JsonNode.class);
+        if (node == null || !node.isTextual()) {
+            throw new IllegalArgumentException("The 'contains' parameter must be text.");
+        }
+        String literal = node.asText();
+        if (literal.indexOf('*') >= 0 || literal.indexOf('?') >= 0) {
+            throw new IllegalArgumentException("The 'contains' parameter must not hold '*' or '?', which cannot be "
+                    + "searched for literally. Use matches() to search with wildcards.");
+        }
+        return matches("*" + literal + "*");
     }
 
     /**

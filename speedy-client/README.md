@@ -191,7 +191,7 @@ Speedy speedy = Speedy.builder()
 | `$lte`      | `lte(value)`      |
 | `$in`       | `in(values...)`   |
 | `$nin`      | `nin(values...)`  |
-| `$matches`  | `matches(value)`  |
+| `$matches`  | `matches(pattern)`, `contains(text)` |
 | `$between`  | `between(low, high)` |
 | `$isnull`   | `isnull()`        |
 | `$isnotnull`| `isnotnull()`     |
