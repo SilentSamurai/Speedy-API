@@ -1,4 +1,8 @@
 name: Publish package to the Maven Central Repository
+
+# A merge to main waits for an hour. Then the newest commit of main is released, so everything merged in the meantime
+# goes out as one version. The hour is the wait timer of the "release-wait" environment, in the settings of the
+# repository. To release without the wait, start this workflow by hand, or start the waiting job on the page of its run.
 on:
     push:
         branches:
@@ -10,24 +14,35 @@ on:
             - 'k6-load-test/**'
             - '**.md'
             - '.github/**'
+    workflow_dispatch:
 
-# Serialize releases: never run two publishes at once (each takes the number after the last tag),
-# and never cancel an in-flight publish. queue: max keeps every waiting release; by default GitHub keeps only the
-# newest one, and a merge in between would get no version of its own.
+# One release at a time. A merge during a run starts the next run once it is done. Of several such merges only the last
+# keeps its run, and GitHub shows the others as cancelled. Nothing is lost, because a run releases the newest commit and
+# not the one that started it. A running release is never cancelled: it could be published but not tagged.
 concurrency:
     group: release
     cancel-in-progress: false
-    queue: max
 
 jobs:
     publish:
+        if: github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
+        environment: ${{ github.event_name == 'push' && 'release-wait' || 'release-now' }}
         steps:
+            # The newest commit of main, not the one that started the run, with all tags
             -   uses: actions/checkout@v4
                 with:
+                    ref: main
+                    fetch-depth: 0
                     token: ${{ secrets.GITHUB_TOKEN }}
 
+            # An earlier run may have released this commit already
+            -   id: check
+                name: Check for something new to release
+                run: bash ./.github/scripts/needs-release.sh
+
             -   name: Set up Central Portal Repository
+                if: steps.check.outputs.release == 'true'
                 uses: actions/setup-java@v4
                 with:
                     java-version: 17
@@ -38,6 +53,7 @@ jobs:
                     gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
             -   name: Configure Git
+                if: steps.check.outputs.release == 'true'
                 run: |
                     git config --global user.name "github-actions[bot]"
                     git config --global user.email "github-actions[bot]@users.noreply.github.com"
@@ -45,10 +61,12 @@ jobs:
             # Major and minor come from pom.xml, the patch from the release tags
             -   id: version
                 name: Bump patch version
+                if: steps.check.outputs.release == 'true'
                 run: bash ./update-patch-version.sh
 
             -   id: install-secret-key
                 name: Install gpg secret key
+                if: steps.check.outputs.release == 'true'
                 env:
                     GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
                 run: |
@@ -60,6 +78,7 @@ jobs:
 
             -   id: publish-to-central
                 name: Publish to Central Repository
+                if: steps.check.outputs.release == 'true'
                 env:
                     MAVEN_USERNAME: ${{ secrets.OSSRH_TOKEN_USERNAME }}
                     MAVEN_PASSWORD: ${{ secrets.OSSRH_TOKEN_PASSWORD }}
@@ -69,6 +88,7 @@ jobs:
 
             # The next release counts on from this tag, so nothing here may depend on a download
             -   name: Commit and push version changes
+                if: steps.check.outputs.release == 'true'
                 env:
                     NEW_VERSION: ${{ steps.version.outputs.version }}
                 run: |
