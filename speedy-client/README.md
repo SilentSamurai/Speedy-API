@@ -59,10 +59,17 @@ User user = speedy.get("User")
     .execute()
     .first(User.class);
 
-// Update
+// Update (PATCH — only the given fields)
 speedy.update("User")
     .key("id", 123)
     .field("name", "Jane")
+    .execute();
+
+// Replace (PUT — omitted nullable fields are cleared)
+speedy.replace("User")
+    .key("id", 123)
+    .field("name", "Jane")
+    .field("email", "jane@example.com")
     .execute();
 
 // Delete
@@ -70,6 +77,12 @@ speedy.delete("User")
     .key("id", 123)
     .execute();
 ```
+
+## Key Values
+
+A value passed to `key(...)` is always taken literally and is encoded for the URL, so it can contain spaces, `&`, quotes
+or any other character. Text starting with `$` is not a field reference here; use `query(...)` to compare two fields.
+Dot notation reaches a related entity: `.key("category.id", categoryId)`.
 
 ## Query Building
 
@@ -107,7 +120,7 @@ SpeedyResult result = speedy.get("User").execute();
 List<User> users = result.list(User.class);
 User first = result.first(User.class);
 Optional<User> opt = result.firstOptional(User.class);
-ArrayNode raw = result.raw();
+JsonNode raw = result.raw();
 JsonNode firstRaw = result.firstRaw();
 int page = result.pageIndex();
 int size = result.pageSize();
@@ -134,6 +147,7 @@ try {
 | `SpeedyServerException`          | 500+               |
 | `SpeedyConnectionException`      | network failure    |
 | `SpeedyDeserializationException` | JSON parse failure |
+| `SpeedyException`                | any other, e.g. 403 or 412 |
 
 ## Custom Transport
 
@@ -148,6 +162,10 @@ Speedy speedy = Speedy.builder()
     })
     .build();
 ```
+
+The URL in `request.url()` is complete and already percent-encoded. Send it as it is: if your HTTP library accepts URL
+*templates* as strings (as `RestTemplate` and `WebClient` do), pass `URI.create(request.url())` instead, or it is encoded
+twice. Return 4xx and 5xx responses rather than throwing, so that the client can turn them into its own exceptions.
 
 ## Interceptors
 
@@ -174,7 +192,9 @@ Speedy speedy = Speedy.builder()
 | `$in`       | `in(values...)`   |
 | `$nin`      | `nin(values...)`  |
 | `$matches`  | `matches(value)`  |
-| `$contains` | `contains(value)` |
+| `$between`  | `between(low, high)` |
+| `$isnull`   | `isnull()`        |
+| `$isnotnull`| `isnotnull()`     |
 
 Logical: `and(conditions...)`, `or(conditions...)`
 
@@ -183,4 +203,5 @@ Logical: `and(conditions...)`, `or(conditions...)`
 - **Required**: Jackson (`jackson-databind`, `jackson-datatype-jsr310`)
 - **Optional**: Spring Web (`RestTemplateTransport`), Spring Test (`MockMvcTransport`), Hamcrest + json-path (
   `SpeedyTestResult` assertions)
-- **No** Spring, Lombok, or `speedy-commons` on default classpath
+- **Also required**: `speedy-commons`, which has no Spring dependency
+- **No** Spring on the default classpath

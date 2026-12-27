@@ -60,6 +60,13 @@ HTTP 400  –  salary must be > 0
 |                | `@SpeedyDateRange(min,max)`           | —                  | Date within inclusive range                     |
 | Blank Check    | `@SpeedyNotBlank`                     | `@NotBlank`        | Not null / empty / whitespace                   |
 
+Two checks need no annotation. A `nullable = false` column is required, and a text column is limited to the length its
+`@Column` declares, so that a value which is too long is reported by name instead of failing in the database:
+
+```
+HTTP 400  –  phoneNo must be at most 15 characters, got 20
+```
+
 > **Tip:** You can freely mix Speedy and Jakarta annotations – duplicates are
 > ignored, only one instance of each rule is added.
 
@@ -72,7 +79,7 @@ HTTP 400  –  salary must be > 0
 2. **Request handling** – When the endpoint receives a JSON payload it is
    converted to `SpeedyEntity` and validated *before* hitting the repository.
 3. **Error aggregation** – All rule violations for a payload are aggregated and
-   returned in a single response to reduce round-trips.
+   returned in a single response, separated by ` | `, to reduce round-trips.
 
 ---
 
@@ -114,7 +121,8 @@ public boolean validateCategory(Category category) {
 > longer run for that entity + request type, so your validator must enforce
 > everything you need. Leave it `false` (the default) to keep the safety net.
 
-See `docs/put-operation.md` for more information on custom validators.
+`requests` takes `CREATE`, `UPDATE`, `DELETE` and `GET`. A validator for `UPDATE` runs for both PATCH and PUT. Register the
+class with `registry.registerValidator(...)` in `ISpeedyConfiguration.register(...)`.
 
 ---
 
@@ -125,8 +133,8 @@ See `docs/put-operation.md` for more information on custom validators.
 redundant but harmless.
 
 **Q:** *Are validation rules also applied on DELETE?*  
-**A:** Only for key fields (e.g. immutable primary keys). For DELETE operations
-Speedy validates that key values are present and not empty.
+**A:** Only the primary key is checked: it has to be complete. A custom validator
+for `DELETE` can add more.
 
 **Q:** *Can I disable validation globally?*  
 **A:** Not currently. Validation is a core safety feature of Speedy API.

@@ -1,5 +1,10 @@
 # QueryVisitor Architecture — Implementation-Agnostic Query Construction
 
+> **Status: proposal, not implemented.** None of the visitor classes below exist. The goal was reached another way: a
+> backend implements the `SpeedyBackend` port (`RowReader`, `RowWriter`, `BackendSession` in `speedy-commons`),
+> `DefaultQueryProcessor` in `speedy-core` drives it, and `speedy-qp-jooq` is the jOOQ implementation. The module this
+> document calls `speedy-jooq-query-processor` is today's `speedy-qp-jooq`. Kept for its reasoning.
+
 ## Problem
 
 `JooqQueryBuilder` fuses two concerns: walking the `SpeedyQuery` AST and emitting jOOQ DSL. This makes it impossible to

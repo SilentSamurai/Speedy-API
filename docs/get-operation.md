@@ -106,9 +106,30 @@ envelope as any other read. So a key that matches no row is an empty payload wit
 }
 ```
 
-`$update`, `$put` and `$delete` differ, and deliberately: those address one specific row, so a
+`$update` and `$delete` differ, and deliberately: those address one specific row, so a
 well-formed key that matches nothing is `404 Not Found` (and an *incomplete* composite key is
 `400 Bad Request`). See [Update](put-operation.md) and [Delete](delete-operation.md).
+
+<hr>
+
+#### Writing Filter Values
+
+| You want to filter by           | Write                                   |
+|---------------------------------|-----------------------------------------|
+| a simple value                  | `name=John`                             |
+| text with spaces                | `name='John Doe'` or `name=John%20Doe`  |
+| text with `&`, `=`, `+`, `%`, `#` | percent-encode it: `name=R%26D`       |
+| text starting with `$`          | quote it: `name='$cost'`                |
+| the value of another field      | `salePrice=$regularPrice`, see [Field References](field-references.md) |
+| a timestamp with an offset      | `at=2025-03-04T05:06:07%2B05:30`        |
+
+- One pair of single or double quotes around a value is optional and is removed. Everything inside it is the value,
+  including spaces and further quotes.
+- Encode names and values, but not the `=` and `&` between them.
+- The spaces around `?`, `=` and `&` in the examples below are only there for readability.
+- Filters are combined with AND, and each compares for equality. A field can be given once. For ranges, `$or`, `$in` and
+  patterns use [QUERY Operations](query-operation.md).
+- A field of a related entity is reached with a dot: `category.name='Electronics'`.
 
 <hr>
 
@@ -143,7 +164,9 @@ get all admin users
         }
     ],
     "pageSize": 1,
-    "pageIndex": 0
+    "pageIndex": 0,
+    "totalCount": 1,
+    "totalPages": 1
 }
 ```
 
@@ -180,7 +203,9 @@ get all admin user with name John Doe
         }
     ],
     "pageSize": 1,
-    "pageIndex": 0
+    "pageIndex": 0,
+    "totalCount": 1,
+    "totalPages": 1
 }
 ```
 
@@ -200,6 +225,8 @@ the paging the request
 [GET] /speedy/v1/User ? $pageSize = 10 & $pageNo = 2
 ```
 
+`$pageNo` starts at 0; a negative number is rejected with `400`.
+
 **Response**
 
 ```json
@@ -213,18 +240,25 @@ the paging the request
         }
     ],
     "pageSize": 2,
-    "pageIndex": 0
-    // page starts from 0 indexed
+    "pageIndex": 2,
+    "totalCount": 22,
+    "totalPages": 3
 }
 ```
+
+`pageSize` in the response is the number of rows returned, which can be smaller than the size asked for.
+`totalCount` and `totalPages` describe the whole result.
 
 #### Ordered Request
 
 order the request with different columns
 
 ```http
-[GET] /speedy/v1/User ? $orderByAsc = 'createdAt' & $orderByDesc = 'amount'
+[GET] /speedy/v1/User ? $orderByAsc = 'type' & $orderByDesc = 'createdAt'
 ```
+
+`$orderBy` is a shorter name for `$orderByAsc`. Both, and `$orderByDesc`, take several fields separated by commas.
+Ascending fields are applied before descending ones, whatever their order in the URL.
 
 **Response**
 
@@ -248,7 +282,8 @@ order the request with different columns
 
 #### Entity Expansion
 
-include related entities in your results using the `$expand` parameter
+include related entities in your results using the `$expand` parameter. Paths can be given as separate `$expand`
+parameters or in one, separated by commas: `$expand=Product,Product.Category`
 
 **Simple Expansion**
 
@@ -301,7 +336,9 @@ include related entities in your results using the `$expand` parameter
         }
     ],
     "pageSize": 1,
-    "pageIndex": 0
+    "pageIndex": 0,
+    "totalCount": 1,
+    "totalPages": 1
 }
 ```
 
@@ -330,7 +367,7 @@ Limit the response to specific fields using the `$select` parameter.
         }
     ],
     "pageIndex": 0,
-    "pageSize": 10,
+    "pageSize": 1,
     "totalCount": 1,
     "totalPages": 1
 }
@@ -345,10 +382,12 @@ especially for entities with many columns or large text/blob fields.
 **Combining `$select` with `$expand`:**
 
 ```http
-[GET] /speedy/v1/Inventory ? $select=id,quantity & $expand=Product
+[GET] /speedy/v1/Inventory ? $select=id,quantity,product,name & $expand=Product
 ```
 
-When `$expand` is also specified, the select applies to the root entity while expanded entities return all their fields.
+`$select` goes by field name on every level, so it has to list the association itself (`product`) and the fields wanted
+from the expanded entity (`name`). Leaving out `product` drops it from the response even though it was expanded, and
+leaving out `name` returns only its key.
 
 <hr>
 
@@ -387,13 +426,20 @@ GET /speedy/v1/User ? $pageSize=5000
 ```json
 {
     "status": 400,
-    "message": "Bad Request: page size exceeds maximum allowed",
+    "message": "Requested page size 5000 exceeds maximum allowed page size 1000",
     "timestamp": "2026-05-29T12:00:00Z"
 }
 ```
 
-Configure the limits by implementing `ISpeedyConfiguration.maxPageSize()` and `ISpeedyConfiguration.defaultPageSize()`
-in your application.
+Configure the limits by overriding `ISpeedyConfiguration.getMaxPageSize()` and
+`ISpeedyConfiguration.getDefaultPageSize()`. See [Request Limits](getting-started.md#request-limits) for these and the
+other limits.
+
+<hr>
+
+#### HEAD
+
+A HEAD request is answered with the status and headers of the same GET, without the body.
 
 <hr>
 

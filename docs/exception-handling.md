@@ -10,18 +10,20 @@ default mappings** or **add custom mappings** using `@SpeedyControllerAdvice` an
 When an exception is thrown during request processing, Speedy resolves the HTTP status in this order:
 
 1. **Custom advice handlers** — `@SpeedyExceptionHandler` methods (highest priority)
-2. **`SpeedyHttpException`** hierarchy — maps `BadRequestException` (400), `NotFoundException` (404),
-   `PreconditionFailedException` (412, see [Conditional Requests / ETags](conditional-requests.md)),
-   `InternalServerError` (500)
-3. **Persistence exceptions** — Hibernate `ConstraintViolationException` / `DataException` → 400
-4. **Jackson `JsonProcessingException`** → 400
-5. **`IllegalArgumentException`** → 400
-6. **Fallback** → 500
+2. **`SpeedyHttpException`** hierarchy — `BadRequestException` (400), `ForbiddenException` (403), `NotFoundException`
+   (404), `PreconditionFailedException` (412, see [Conditional Requests / ETags](conditional-requests.md)),
+   `PayloadTooLargeException` (413), `InternalServerError` (500), `NotImplementedException` (501)
+3. **Jackson `JsonProcessingException`**, **`ConversionException`** and **`IllegalArgumentException`** → 400
+4. **Fallback** → 500
+
+A write that violates a database constraint, such as a duplicate unique value, is reported as `BadRequestException` with
+the message `Invalid Request`. The database's own error is only logged, since it would reveal table and column names.
 
 ### Message Behavior
 
 - **4xx responses**: The handler message or exception message is **exposed** to the client.
-- **5xx responses**: The message is **masked** to `"Internal Server Error"`.
+- **5xx responses**: The message is **masked** to `"Internal Server Error"`, unless a custom advice handler returned one:
+  that message is sent as it is, so do not put internal details in it.
 
 ### Custom Exception Handling
 
@@ -121,7 +123,8 @@ Exception e = new Exception("wrapper", new IllegalArgumentException("root cause"
 
 ### Response Format
 
-All exceptions produce a JSON error response:
+All exceptions produce the same error structure. It is sent in the format negotiated through the `Accept` header, and as
+JSON if the request fails before that:
 
 ```json
 {
@@ -131,7 +134,7 @@ All exceptions produce a JSON error response:
 }
 ```
 
-Messages for 5xx responses are always masked:
+A 5xx response without a custom handler:
 
 ```json
 {

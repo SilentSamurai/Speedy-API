@@ -1,5 +1,8 @@
 # Speedy Java Client - Redesign Plan
 
+> **Status: implemented, kept for its reasoning.** The module is now called `speedy-client`. Details have changed since;
+> for the current API see the [README](README.md) and the [Java Client guide](../docs/java-client.md).
+
 ## Executive Summary
 
 Full redesign of `speedy-java-client` to fix fundamental issues:

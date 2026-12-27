@@ -13,7 +13,7 @@ Speedy-API is a Spring Boot library that exposes every `@Entity` in your applica
 - **Zero boilerplate** — no controllers, no DTOs, no repositories. Your JPA entities *are* the API.
 - **Rich query DSL** — a JSON query language with comparison operators, logical `$and`/`$or`, field-to-field references, pattern matching, paging, ordering, and `$select` projections.
 - **Relationship expansion** — pull in related entities to any depth with dot-notation `$expand` paths.
-- **jOOQ-powered SQL** — queries compile to efficient SQL with automatic JOINs; supports H2, PostgreSQL, MySQL, and more.
+- **jOOQ-powered SQL** — queries compile to efficient SQL with automatic JOINs; tested against H2, PostgreSQL, MySQL, HSQLDB and SQLite.
 - **Extensible** — lifecycle event handlers, custom validators, a rich set of validation annotations, and per-entity/per-field CRUD gating.
 - **Request-scoped ABAC authorization** — dynamic, per-caller policies gate entities, fields, and rows, on top of static `@SpeedyAction` operation gating.
 - **Conditional requests** — opt-in `@SpeedyETag` fields power `If-Match`/`If-None-Match` optimistic concurrency and `304`/`412` responses.
@@ -24,29 +24,26 @@ Speedy-API is a Spring Boot library that exposes every `@Entity` in your applica
 
 ## Getting Started
 
-Speedy works with Spring Boot 2.1 and above.
+Speedy needs **Java 17** and **Spring Boot 3**. It is built and tested against Spring Boot 3.3.
 
-### 1. Add the dependencies
+### 1. Add the dependency
 
 ```xml
-<!-- Spring Boot auto-configuration for Speedy -->
 <dependency>
     <groupId>com.github.silentsamurai</groupId>
     <artifactId>spring-boot-starter-speedy-api</artifactId>
-    <version>3.1.4</version>
-</dependency>
-
-<!-- JPA metamodel processor: builds the Speedy model from your @Entity classes -->
-<dependency>
-    <groupId>com.github.silentsamurai</groupId>
-    <artifactId>speedy-mp-jpa</artifactId>
-    <version>3.1.4</version>
+    <version>3.1.22</version>
 </dependency>
 ```
 
+The starter brings in everything needed for JPA entities: the metamodel processor, the jOOQ query backend, JSON, XML and
+YAML support, and the Java client. The latest version is listed on
+[Maven Central](https://central.sonatype.com/artifact/com.github.silentsamurai/spring-boot-starter-speedy-api).
+
 ### 2. Provide a configuration
 
-Speedy activates only when an `ISpeedyConfiguration` bean is present. It needs an entity manager, a metamodel processor, a data source, and a SQL dialect:
+Speedy activates only when an `ISpeedyConfiguration` bean is present. It needs a metamodel processor, a data source, a
+SQL dialect, and a decision about who may do what:
 
 ```java
 @Configuration
@@ -62,7 +59,7 @@ public class SpeedyConfig implements ISpeedyConfiguration {
 
     @Override
     public MetaModelProcessor metaModelProcessor() {
-        return new JpaMetaModelProcessor(this, entityManagerFactory);
+        return new JpaMetaModelProcessorV2(this, entityManagerFactory);
     }
 
     @Override
@@ -79,8 +76,18 @@ public class SpeedyConfig implements ISpeedyConfiguration {
     public SpeedyDialect getDialect() {
         return SpeedyDialect.H2;
     }
+
+    @Override
+    public Optional<SpeedyAuthContext> authContextPerReq() {
+        // Allows everything. Without this method every request is answered with 403.
+        return Optional.of(PolicyBuilder.allowByDefault().build());
+    }
 }
 ```
+
+> **Access is denied by default.** `authContextPerReq()` decides what the current caller may do, and an application that
+> does not implement it rejects every request. `allowByDefault()` is a starting point for trying Speedy out; replace it
+> with real rules before exposing the API. See the [policy guide](docs/policy-authorization.md).
 
 ### 3. Annotate your entities
 
@@ -116,10 +123,8 @@ public class User {
 That's it — `User` is now a live REST resource.
 
 > **Note:** Speedy-API does not authenticate callers or validate tokens; keep that in your application (for example,
-> Spring Security filters in front of `/speedy/v1/**`). `@SpeedyAction` provides static operation gates, while
-> `ISpeedyConfiguration.authContextPerReq()` provides request-scoped, per-user authorization through a
-> `SpeedyAuthContext`. Authorization defaults to deny when no context is returned. See the
-> [policy guide](docs/policy-authorization.md).
+> Spring Security filters in front of `/speedy/v1/**`). `@SpeedyAction` provides static operation gates that are the same
+> for everyone, while `authContextPerReq()` authorizes the individual caller.
 
 ---
 
@@ -133,8 +138,12 @@ All endpoints live under `/speedy/v1`.
 | `GET`         | `/$metadata`              | Returns the full metamodel as JSON                                           |
 | `POST`        | `/{Entity}/$query`        | Advanced query with a JSON body                                             |
 | `POST`        | `/{Entity}/$create`       | Bulk create from a JSON array                                               |
-| `PUT`/`PATCH` | `/{Entity}/$update`       | Update a single entity by primary key                                       |
+| `PATCH`       | `/{Entity}/$update`       | Partial update by primary key: omitted fields keep their value               |
+| `PUT`         | `/{Entity}/$update`       | Full replace by primary key: omitted nullable fields are reset to null       |
 | `DELETE`      | `/{Entity}/$delete`       | Bulk delete by primary-key array                                           |
+
+A request with several items needs [`@SpeedyBulk`](docs/put-operation.md#allowing-bulk-requests-with-speedybulk) on the
+entity; a single item always works.
 
 ### Example: query with the JSON DSL
 
@@ -146,7 +155,7 @@ Accept: application/json
 {
     "$where": {
         "type": "ADMIN",
-        "loginCount": { "$gt": 0 }
+        "name": { "$matches": "J*" }
     },
     "$select": ["id", "name", "email"],
     "$orderBy": { "createdAt": "DESC" },
@@ -154,7 +163,7 @@ Accept: application/json
 }
 ```
 
-The query DSL supports comparison operators (`$eq`, `$ne`, `$lt`, `$gt`, `$lte`, `$gte`, `$in`, `$nin`, `$matches`), logical operators (`$and`, `$or`), field-to-field references (`"salePrice": { "$lt": "$regularPrice" }`), multi-level `$expand` paths, `$select` projections, and `$select: ["$count"]` count queries. See the [Query docs](docs/query-operation.md) for the full reference.
+The query DSL supports comparison operators (`$eq`, `$ne`, `$lt`, `$gt`, `$lte`, `$gte`, `$in`, `$nin`, `$matches`, `$between`, `$isnull`, `$isnotnull`), logical operators (`$and`, `$or`), field-to-field references (`"salePrice": { "$lt": "$regularPrice" }`), multi-level `$expand` paths, `$select` projections, and `$select: ["$count"]` count queries. See the [Query docs](docs/query-operation.md) for the full reference.
 
 ---
 
@@ -164,6 +173,8 @@ Call a Speedy backend from Java with a fluent, type-safe client. It's library-ag
 on the default classpath:
 
 ```java
+import static com.github.silent.samurai.speedy.client.SpeedyQuery.*;
+
 Speedy speedy = Speedy.connect("http://localhost:8080");
 
 // Create
@@ -172,8 +183,6 @@ SpeedyResult created = speedy.create("Category")
         .execute();
 
 // Query
-import static com.github.silent.samurai.speedy.client.SpeedyQuery.*;
-
 List<Category> categories = speedy.query("Category")
         .where(condition("name", eq("Electronics")))
         .execute()
@@ -186,7 +195,7 @@ Add it with:
 <dependency>
     <groupId>com.github.silentsamurai</groupId>
     <artifactId>speedy-client</artifactId>
-    <version>3.1.4</version>
+    <version>3.1.22</version>
 </dependency>
 ```
 
@@ -224,7 +233,8 @@ Requires JDK 17+ and Maven.
 mvn clean install
 ```
 
-This compiles every module and runs the test suite (unit tests plus `speedy-test-app` integration tests against an in-memory H2 database).
+This compiles every module and runs the test suite (unit tests plus `speedy-test-app` integration tests against an
+in-memory H2 database). Pull requests also run the integration tests against PostgreSQL, MySQL, HSQLDB and SQLite.
 
 ---
 

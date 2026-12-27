@@ -60,22 +60,23 @@ Content-Type: application/json
 
 ### Query Using Comparison Operators
 
-You can use different comparison operators for numerical and string fields.
+A field's condition holds one operator. To apply several to the same field, combine them with `$and`; a condition with
+more than one operator is rejected with `400`.
 
 **Request**
 
 ```http
-POST /speedy/v1/User/$query  
-Accept: application/json  
-Content-Type: application/json  
+POST /speedy/v1/Inventory/$query
+Accept: application/json
+Content-Type: application/json
 
 {
     "$where": {
         "cost": {
-            "$eq": "0",
-            "$ne": "100",
-            "$lt": "50",
-            "$gt": "200"
+            "$and": [
+                { "$gt": 50 },
+                { "$lt": 200 }
+            ]
         }
     }
 }
@@ -88,6 +89,9 @@ Content-Type: application/json
     "payload": [
         {
             ...
+        },
+        {
+            ...
         }
     ],
     "pageIndex": 0,
@@ -95,6 +99,7 @@ Content-Type: application/json
     "totalCount": 2,
     "totalPages": 1
 }
+```
 
 #### Supported Operators
 
@@ -109,11 +114,16 @@ Content-Type: application/json
 | $in      | <>     | In Array               | `{ "cost": { "$in": [50, 100, 150] } }`  |
 | $nin     | <!>    | Not In Array           | `{ "cost": { "$nin": [50, 100, 150] } }` |
 | $matches | =*     | Pattern Matching       | `{ "name": { "$matches": "*John*" } }`   |
+| $between |        | Range, both ends included | `{ "cost": { "$between": [50, 100] } }` |
+| $isnull  |        | Has no value           | `{ "deletedAt": { "$isnull": true } }`   |
+| $isnotnull |      | Has a value            | `{ "deletedAt": { "$isnotnull": true } }` |
 
 **Pattern Matching Syntax:**
 
 - `*` = 0 or more characters/spaces
 - `?` = exactly 1 character/space
+- Every other character stands for itself, including `%`, `_` and `\`
+- `$matches` works on text fields only
 - Examples:
     - `"*John*"` matches "John", "Johnny", "John Doe", "My John", etc.
     - `"John*"` matches "John", "Johnny", "John Doe", etc.
@@ -215,8 +225,9 @@ Content-Type: application/json
 
 - **Prefix**: All field references must start with `$`
 - **Field Names**: Use the exact field names as defined in your entity
-- **Supported Operators**: All comparison operators support field references
-- **Validation**: Invalid field references will result in a `NotFoundException`
+- **Supported Operators**: `$eq`, `$ne`, `$lt`, `$gt`, `$lte` and `$gte`
+- **Validation**: A reference to an unknown field is rejected with `404 Not Found`
+- **Authorization**: The caller must be allowed to read the referenced field, just like the field it is compared with
 
 #### Field Reference Examples
 
@@ -291,7 +302,7 @@ Content-Type: application/json
     "$where": {
         "quantity": { "$gt": 0 }
     },
-    "$select": ["id", "quantity", "location"],
+    "$select": ["id", "quantity", "location", "product", "category", "supplier", "name"],
     "$expand": [
         "Product",
         "Product.Category",
@@ -310,23 +321,28 @@ Content-Type: application/json
 #### Multi-Level Expansion Rules
 
 - **Dot Notation**: Use dots (`.`) to separate entity levels in the expansion path
-- **Path Validation**: Each segment in the path must be a valid entity association
+- **Path Matching**: Segments are entity names and are matched case-insensitively. A path that matches no association is
+  ignored
+- **To-one only**: Only `@ManyToOne` and `@OneToOne` associations can be expanded
 - **Backward Compatibility**: Simple entity names (e.g., `"Product"`) still work
-- **Performance**: Deep expansions may impact query performance
-- **Validation**: Invalid expansion paths will result in a `BadRequestException`
+- **Performance**: Each expanded association costs one additional query for the whole page, not one per row
+- **Validation**: A path with an empty segment (`Product..Category`) is rejected with `400`
 
 #### Multi-Level Expansion Examples
 
 | Use Case              | Expansion                                     | Description                      |
 |-----------------------|-----------------------------------------------|----------------------------------|
 | Product with Category | `["Product", "Product.Category"]`             | Include product and its category |
-| Deep Supplier Chain   | `["Product.Category.Supplier.Address"]`       | Include complete supplier chain  |
-| Multiple Paths        | `["Product.Category", "Procurement.Product"]` | Different expansion paths        |
-| Selective Expansion   | `["Product", "Product.Category"]`             | Only expand specific paths       |
+| Deep Supplier Chain   | `["Product", "Product.Category", "Product.Category.Supplier"]` | Include complete supplier chain |
+| Multiple Paths        | `["Product", "Product.Category", "Procurement"]` | Different expansion paths     |
+
+List every level: `Product.Category` on its own does not expand `Product`, so there is nothing to expand it in.
 
 ### Select Fields
 
-Limit the response to specific fields using the `$select` parameter — works with or without `$expand`.
+Limit the response to specific fields using the `$select` parameter. Together with `$expand`, it goes by field name on
+every level: list the association and the fields wanted from the expanded entity, e.g.
+`"$select": ["id", "quantity", "product", "name"]` with `"$expand": ["Product"]`.
 
 **Usage without `$expand`:**
 
@@ -357,7 +373,7 @@ Content-Type: application/json;charset=UTF-8
         }
     ],
     "pageIndex": 0,
-    "pageSize": 10,
+    "pageSize": 1,
     "totalCount": 1,
     "totalPages": 1
 }
@@ -493,7 +509,8 @@ of mixing a logical key with a plain operator key.
 
 ### Paging Query
 
-Control the size of the request using paging:
+Control the size of the response using paging. `$index` starts at 0:
+
 **Request**
 
 ```http
@@ -509,7 +526,7 @@ Content-Type: application/json
 }
 ```
 
-**Request**
+**Response**
 
 ```json
 {
@@ -523,7 +540,9 @@ Content-Type: application/json
         }
     ],
     "pageIndex": 0,
-    "pageSize": 2
+    "pageSize": 2,
+    "totalCount": 2,
+    "totalPages": 1
 }
 ```
 
@@ -537,16 +556,18 @@ The server enforces a configurable maximum page size:
 ```json
 {
     "status": 400,
-    "message": "Bad Request: page size exceeds maximum allowed",
+    "message": "Requested page size 5000 exceeds maximum allowed page size 1000",
     "timestamp": "..."
 }
 ```
 
-Configure the limits via `ISpeedyConfiguration.maxPageSize()` and `ISpeedyConfiguration.defaultPageSize()`.
+Configure the limits via `ISpeedyConfiguration.getMaxPageSize()` and `ISpeedyConfiguration.getDefaultPageSize()`. A
+negative `$index` is rejected with `400`. See [Request Limits](getting-started.md#request-limits) for the other limits.
 
 ### Order By Query
 
-Sort the results using the orderBy parameter:
+Sort the results using the `$orderBy` parameter. Fields are applied in the order given:
+
 **Request**
 
 ```http
@@ -556,12 +577,13 @@ Content-Type: application/json
 
 {
     "$orderBy": {
-        "createdAt": "ASC"
-    },
+        "type": "ASC",
+        "createdAt": "DESC"
+    }
 }
 ```
 
-**Request**
+**Response**
 
 ```json
 {
@@ -574,6 +596,8 @@ Content-Type: application/json
         }
     ],
     "pageIndex": 0,
-    "pageSize": 2
+    "pageSize": 2,
+    "totalCount": 2,
+    "totalPages": 1
 }
 ```

@@ -2,15 +2,15 @@
 
 ![logo](_media/res/mipmap-xxxhdpi/ic_launcher.png)
 
-# Speedy API <small>1.0</small>
+# Speedy API
 
 > a magical resource api.
 
-- Simple and lightweight
-- Json serializer
-- Spring boot integration
+- CRUD and query APIs for JPA entities, without controllers
+- JSON, XML and YAML
+- Spring Boot 3 integration
 
-[Get Started](README.md)
+[Get Started](getting-started.md)
 [GitHub](https://github.com/silentsamurai/Speedy-API)
 
 

@@ -7,78 +7,96 @@
 
 ### Multi-Module Maven Project
 
-| Module                           | Layer              | Purpose                                                                                                                                                                              |
-|----------------------------------|--------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `speedy-commons`                 | Shared Library     | Interfaces, enums, `SpeedyValue` types, `SpeedyQuery`/`Condition` model, annotations, metadata builders, serializers, validation rules. Spring-free; uses JDK JavaBean introspection for POJO conversion and `jakarta.servlet-api` for the response writer interface. |
-| `speedy-core`                    | Core Engine        | Spring-free handler chain, URI/JSON parsing, response serialization, event/validation processing.                                                                                    |
-| `speedy-mp-jpa`                | JPA Bridge         | `JpaMetaModelProcessorV2` scans `EntityManagerFactory` to build the `MetaModel` from `@Entity` classes.                                                                              |
-| `speedy-jooq-query-processor`    | jOOQ Bridge        | `JooqQueryProcessorImpl` — jOOQ-based query execution, `JooqQueryBuilder`, `SpeedyInsertQuery`, `SpeedyUpdateQuery`, `SpeedyDeleteQuery`, `JooqSqlToSpeedy`.                         |
-| `speedy-mp-json`             | Static Bridge      | `FileMetaModelProcessor` builds `MetaModel` from a JSON file.                                                                                                                        |
-| `spring-boot-starter-speedy-api` | Auto-Configuration | `SpeedyApiAutoConfiguration` — conditionally creates `SpeedyFactory`, `SpeedyApiController`, and `SpeedyOpenApiCustomizer` beans. Entry point: `META-INF/spring/...AutoConfiguration.imports`. |
-| `speedy-java-client`             | Client SDK         | Fluent Java client (`SpeedyApi`) with typed request builders for GET, query, create, update, delete.                                                                                 |
-| `speedy-test-app`                | Integration Tests  | Full Spring Boot app with 19 JPA entities, sample config, event handlers, validators.                                                                                                |
-| `jacoco-aggregate`               | Coverage           | Aggregates JaCoCo reports across all modules.                                                                                                                                        |
+| Module                           | Layer              | Purpose |
+|----------------------------------|--------------------|---------|
+| `speedy-commons`                 | Shared Library     | Interfaces, enums, `SpeedyValue` types, `SpeedyQuery`/`Condition` model, annotations, metadata builders, type conversion, request policies, validation rules, and the backend and I/O ports. Spring-free; uses JDK JavaBean introspection for POJO conversion and `jakarta.servlet-api` for the response writer interface. |
+| `speedy-core`                    | Core Engine        | Spring-free handler chains, URI/body parsing, response serialization, event/validation processing, OpenAPI generation, and `DefaultQueryProcessor`, the backend-neutral half of persistence. |
+| `speedy-mp-jpa`                  | JPA Bridge         | `JpaMetaModelProcessorV2` scans `EntityManagerFactory` to build the `MetaModel` from `@Entity` classes. |
+| `speedy-mp-json`                 | Static Bridge      | `FileMetaModelProcessor` builds the `MetaModel` from a JSON file. |
+| `speedy-qp-jooq`                 | jOOQ Backend       | `JooqBackend` implements the `SpeedyBackend` port; `JooqQueryBuilder`, `JooqPkQueryBuilder`, `TypeConverter`, and one dialect class per database family. |
+| `speedy-io-json`, `-xml`, `-yaml` | Wire Formats      | One `ISpeedyIoProvider` each, discovered through `ServiceLoader` and selected by content type. |
+| `spring-boot-starter-speedy-api` | Auto-Configuration | `SpeedyApiAutoConfiguration` conditionally creates the `SpeedyFactory`, `SpeedyApiController`, and `SpeedyOpenApiCustomizer` beans and applies the `speedy.api.*` limit properties. Entry point: `META-INF/spring/...AutoConfiguration.imports`. |
+| `speedy-client`                  | Client SDK         | Fluent Java client (`Speedy`) with request builders for get, query, create, update, replace, delete, pluggable transports, and the MockMvc-based `SpeedyTest`. |
+| `speedy-test-app`                | Integration Tests  | Full Spring Boot app with sample JPA entities, config, event handlers, validators. |
+| `jacoco-aggregate`               | Coverage           | Aggregates JaCoCo reports across all modules. |
 
-The root Maven POM is framework-neutral and declares no inherited dependencies. Each module declares the libraries
-it actually uses. Only `spring-boot-starter-speedy-api` and `speedy-test-app` import the Spring Boot BOM; Boot
-dependency management does not flow into the library modules.
+The root Maven POM is framework-neutral. The only dependencies it hands down are the shared test libraries (JUnit,
+Mockito, AssertJ); each module declares the libraries it actually uses. Only `spring-boot-starter-speedy-api` and
+`speedy-test-app` import the Spring Boot BOM; Boot dependency management does not flow into the library modules.
 
 ### Request Processing Flow
 
 In Spring Boot applications, requests enter through the starter's `SpeedyApiController` (`/speedy/v1/**`) and are delegated to the Spring-free `SpeedyFactory.processReqV2()` engine.
 Processing is orchestrated in phases via **multiple sub-chains** (each a `List<Handler>` iterated with a simple `for`
-loop in `SpeedyEngineImpl.run()`). The switch dispatch lives in `processReqV2()` itself, not inside a handler.
+loop in `DefaultSpeedyEngine.run()`). The switch dispatch lives in `processReqV2()` itself, not inside a handler.
 
 ```
 SpeedyFactory.processReqV2()
-├── 1. engine.prepare(ctx)              — create QueryProcessor
-├── 2. engine.parseUri(ctx)             — uriChain: HeadHandler → UriParserHandler → TailHandler
-├── 3. engine.parseHeaders(ctx)         — headerChain: HeadHandler → RequestParserHandler → TailHandler
-├── 4. engine.resolveOperation(ctx)     — operationChain: HeadHandler → OperationResolverHandler → TailHandler
-├── 5. engine.selectSerializer(ctx)     — serializerSelectionChain: HeadHandler → SerializerSelectionHandler → TailHandler
-├── 6. engine.selectBodyParser(ctx)     — parserSelectionChain: HeadHandler → ParserSelectionHandler → TailHandler
-├── 7. switch (type) {                  — SINGLE dispatch: write ops parse their body then run the op; read ops just run
-│      GET_LIST  → engine.get(ctx)                                  —   getChain: HeadHandler → PermissionCheckHandler → GetHandler → TailHandler
-│      QUERY     → engine.parseQueryBody(ctx); engine.query(ctx)    —   queryBodyChain: …→ QueryBodyParserHandler →…; queryChain: …→ QueryHandler →…
-│      CREATE    → engine.parseCreateBody(ctx); engine.create(ctx)  —   createBodyChain: …→ CreateBodyParserHandler →…; createChain: …→ CreateHandler →…
-│      UPDATE    → engine.parseUpdateBody(ctx); engine.update(ctx)  —   updateBodyChain: …→ UpdateBodyParserHandler →…; updateChain: …→ UpdateHandler →…
-│      DELETE    → engine.parseDeleteBody(ctx); engine.delete(ctx)  —   deleteBodyChain: …→ DeleteBodyParserHandler →…; deleteChain: …→ DeleteHandler →…
-│      METADATA  → engine.metadata(ctx)                             —   metadataChain: HeadHandler → MetadataHandler → TailHandler
-│    }
-└── 8. serializer.write(resp, response) — write response directly (not via a handler)
+├── 1. engine.prepare(ctx)              — QueryProcessor (cached per DataSource) and PolicyEngine for this caller
+├── 2. engine.parseUri(ctx)             — UriParserHandler
+├── 3. engine.parseHeaders(ctx)         — RequestParserHandler
+├── 4. engine.resolveOperation(ctx)     — OperationResolverHandler
+├── 5. engine.selectSerializer(ctx)     — SerializerSelectionHandler
+├── 6. engine.selectBodyParser(ctx)     — ParserSelectionHandler
+├── 7. switch (type)                    — SINGLE dispatch: operations with a body parse it, then run their chain
+│      GET_LIST, QUERY, CREATE, UPDATE (PATCH), REPLACE (PUT), DELETE, METADATA
+└── 8. serializer.write(resp, response) — write the response directly (not via a handler)
 ```
+
+The operation chains, without the no-op `HeadHandler` and `TailHandler` at either end:
+
+| Chain    | Handlers, in order |
+|----------|--------------------|
+| GET      | `SpeedyActionCheckHandler` → `ReadQueryPolicyHandler` → `RequestValidationHandler` → `GetHandler` → `ConditionalGetHandler` → `ReadFieldFilterHandler` |
+| QUERY    | `SpeedyActionCheckHandler` → `ReadQueryPolicyHandler` → `RequestValidationHandler` → `QueryHandler` → `ReadFieldFilterHandler` |
+| CREATE   | `SpeedyActionCheckHandler` → `CreateRequestPolicyHandler` → `IsBulkEnableCheckHandler` → `AbsentInDbCheckHandler` → `EtagStampHandler` → `CreatePreEventHandler` → `RequestValidationHandler` → `CreateHandler` → `WriteEtagHandler` |
+| UPDATE   | `SpeedyActionCheckHandler` → `WriteRequestPolicyHandler` → `IsBulkEnableCheckHandler` → `ExistsInDbCheckHandler` → `UpdateAuthorizationPreflight` → `PreconditionCheckHandler` → `EtagStampHandler` → `UpdatePreEventHandler` → `RequestValidationHandler` → `UpdateHandler` → `WriteEtagHandler` → `ReadFieldFilterHandler` |
+| REPLACE  | As UPDATE, with `ReplaceHandler` and the `REPLACE` permission |
+| DELETE   | `SpeedyActionCheckHandler` → `WriteRequestPolicyHandler` → `IsBulkEnableCheckHandler` → `ExistsInDbCheckHandler` → `DeleteRowPolicyPreflightHandler` → `PreconditionCheckHandler` → `RequestValidationHandler` → `DeletePreEventHandler` → `DeleteHandler` |
+| METADATA | `MetadataHandler` |
+
+**The order is a security property.** Nothing may tell a caller about stored rows before the checks that decide whether
+the caller may know: static gate, then request policy, then database lookups. A write that returns the row is also a
+read, so its chain ends with `ReadFieldFilterHandler`.
 
 **Handler responsibilities:**
 
-| Handler                       | What it does                                                                                                                                                                   |
-|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `HeadHandler`                 | No-op entry point at the start of every sub-chain.                                                                                                                             |
-| `UriParserHandler`            | Parses request URI via `SpeedyUriContext` to resolve `EntityMetadata`, query params, and expansion hints.                                                                      |
-| `RequestParserHandler`        | Reads `HttpMethod`, request URI, and HTTP headers from `HttpServletRequest`.                                                                                                   |
-| `OperationResolverHandler`    | Routes by HTTP method + URI suffix (`$query`, `$create`, `$update`, `$delete`) to a `SpeedyRequestType`; enforces action permissions.                                          |
-| `ParserSelectionHandler`      | Selects an `IRequestBodyParser` (JSON, XML, etc.) based on the `Content-Type` request header.                                                                                  |
-| `{Query,Create,Update,Delete}BodyParserHandler` | One per write op: parses the request body into the matching `SpeedyBody` subtype using the selected parser. Routed by the factory's single request-type switch (no switch inside the handler). |
-| `SerializerSelectionHandler`  | Selects an `IResponseSerializerV2` (JSON, XML, etc.) based on the `Accept` request header via `ContentNegotiationManager`.                                                     |
-| `PermissionCheckHandler`      | Enforces `@SpeedyAction` per-entity/per-field CRUD gates. Parameterized by `PermissionType` (READ/CREATE/UPDATE/DELETE).                                                        |
-| `GetHandler`                  | Parses URI query params into `SpeedyQuery`, executes `executeMany()`.                                                                                                          |
-| `QueryHandler`                | Parses POST JSON body (`$from`, `$where`, `$orderBy`, `$page`, `$expand`, `$select`) into `SpeedyQuery`, supports count queries.                                               |
-| `CreateHandler`               | Parses JSON array body, fires PRE/POST_INSERT events, validates, bulk creates.                                                                                                 |
-| `UpdateHandler`               | Parses PK + fields from JSON body, fires PRE/POST_UPDATE events, validates, updates.                                                                                           |
-| `DeleteHandler`               | Parses JSON array of PKs, fires PRE/POST_DELETE events, validates, bulk deletes.                                                                                               |
-| `MetadataHandler`             | Returns the metamodel as a `SpeedyResponse` for `$metadata` requests.                                                                                                          |
-| `TailHandler`                 | No-op terminator at the end of every sub-chain.                                                                                                                                |
+| Handler                            | What it does |
+|------------------------------------|--------------|
+| `UriParserHandler`                 | Parses the request URI via `SpeedyUriContext` into the target `EntityMetadata` and a `SpeedyQuery`. |
+| `RequestParserHandler`             | Reads the HTTP method (HEAD counts as GET), headers and raw body, enforcing the body size limit. |
+| `OperationResolverHandler`         | Maps HTTP method + URI suffix (`$query`, `$create`, `$update`, `$delete`, `$metadata`) to a `SpeedyRequestType`. |
+| `ParserSelectionHandler` / `SerializerSelectionHandler` | Select the wire format from `Content-Type` / `Accept` via `ContentNegotiationManager`. |
+| `{Query,Create,Update,Delete}BodyParserHandler` | Parse the body into the matching `SpeedyBody`. No database access and no authorization here. |
+| `SpeedyActionCheckHandler`         | Static `@SpeedyAction` gate, parameterized by `PermissionType`. |
+| `ReadQueryPolicyHandler`           | Read policy before the query runs: entity gate, fields used in filters and sorting, injected row conditions. |
+| `ReadFieldFilterHandler`           | Read policy on the response: drops fields the caller may not read. |
+| `CreateRequestPolicyHandler`       | Entity and field policy for the submitted values. |
+| `WriteRequestPolicyHandler`        | Policy for PATCH/PUT/DELETE that needs no row. |
+| `UpdateAuthorizationPreflight`     | PATCH/PUT policy against the stored rows, including the fields a PUT clears. |
+| `DeleteRowPolicyPreflightHandler`  | DELETE policy against the stored rows. |
+| `IsBulkEnableCheckHandler`         | Rejects multi-item requests unless `@SpeedyBulk` allows them. |
+| `ExistsInDbCheckHandler` / `AbsentInDbCheckHandler` | Targets of PATCH/PUT/DELETE must exist; keys supplied to a create must not. |
+| `PreconditionCheckHandler`         | Checks `If-Match` and publishes the matched version as `ExpectedVersion`, which the write makes part of its SQL. |
+| `EtagStampHandler` / `WriteEtagHandler` / `ConditionalGetHandler` | Stamp the `@SpeedyETag` field; return the `ETag` header; answer `If-None-Match`. |
+| `{Create,Update,Delete}PreEventHandler` | Fire the `PRE_*` events. |
+| `RequestValidationHandler`         | Default and custom validation. |
+| `GetHandler`, `QueryHandler`       | Run the query, or the count query. |
+| `CreateHandler`, `UpdateHandler`, `ReplaceHandler`, `DeleteHandler` | Write all items in one transaction and fire the `POST_*` events. |
+| `MetadataHandler`                  | Returns the metamodel for `$metadata`. |
 
-Sub-chains are assembled inline in the `SpeedyEngineImpl` constructor. The `for` loop in `SpeedyEngineImpl.run()`
-iterates the list sequentially; handlers do **not** hold a `next` reference.
+Sub-chains are assembled inline in the `DefaultSpeedyEngine` constructor. Handlers do **not** hold a `next` reference.
 
-### RequestContext (Mutable State Object)
+### SpeedyContext (Mutable State Object)
 
-`RequestContext` flows through the entire chain carrying:
+`SpeedyContext` flows through the entire chain. It is a typed bag: values are stored under their class and read with
+`get(Type)`, which fails if the value is missing, or `find(Type)`, which returns an `Optional`.
 
-- **Immutable (set at construction):** `ISpeedyConfiguration`, `SpeedyDialect`, `MetaModel`, `HttpServletRequest`,
-  `HttpServletResponse`, `EventProcessor`, `ValidationProcessor`
-- **Mutable (set by handlers):** `EntityMetadata`, `QueryProcessor`, `SpeedyQuery`, `IResponseSerializerV2`,
-  `requestUri`, `httpMethod`, `body` (JsonNode)
+- **Set at construction:** `ISpeedyConfiguration`, `SpeedyDialect`, `MetaModel`, `EventProcessor`, `ValidationProcessor`,
+  `ConversionContext`, `HttpServletRequest`, `HttpServletResponse`
+- **Set along the way:** `QueryProcessor`, `PolicyEngine`, `SpeedyUriContext`, `SpeedyHttpMethod`, `SpeedyHeaders`, raw
+  body, `SpeedyRequestType`, `IResponseSerializerV2`, `IRequestBodyParser`, `SpeedyBody`, `DbCheckEntities`,
+  `ExpectedVersion`, `SpeedyResponse`
 
 ### SPI / Pluggability
 
@@ -88,16 +106,23 @@ Users integrate by implementing **`ISpeedyConfiguration`**:
 - `register(ISpeedyRegistry)` — register `ISpeedyEventHandler` (lifecycle) and `ISpeedyCustomValidation` (validators)
 - `dataSourcePerReq()` — DataSource per request (supports multi-tenancy)
 - `getDialect()` — `SpeedyDialect` enum (H2, PostgreSQL, MySQL, etc.)
+- `authContextPerReq()` — what the current caller may do. **Defaults to denying everything**
+- `typeModules()`, limits such as `getMaxPageSize()`, and `queryBackend()` — optional
 
-### SQL Generation (speedy-jooq-query-processor)
+Two more extension points are found through `ServiceLoader`: `QueryProcessorFactory` (persistence backend) and
+`ISpeedyIoProvider` (wire format).
 
-- **`JooqQueryBuilder`** translates the `SpeedyQuery` condition tree into JOOQ `Condition` objects with automatic JOINs
-  for associations.
-- **`JooqPkQueryBuilder`** — primary key lookups
-- **`SpeedyInsertQuery`** — batch inserts (PostgreSQL temp table workaround for generated keys)
-- **`SpeedyUpdateQuery`** — single-entity updates
-- **`SpeedyDeleteQuery`** — batch deletes
-- **`JooqSqlToSpeedy`** — maps JOOQ `Record` results back to `SpeedyEntity`
+### Persistence (speedy-core and speedy-qp-jooq)
+
+- **`DefaultQueryProcessor`** (core) — orchestration shared by all backends: flattening entities to columns
+  (`SpeedyToRecord`), assembling rows into entities and resolving `$expand` (`RecordToSpeedy`), exception translation
+- **`SpeedyBackend`** (commons) — the port a backend implements: `RowReader`, `RowWriter`, `BackendSession`
+- **`JooqBackend`** — the jOOQ implementation, including batched inserts, generated-key read-back, and the conditional
+  writes behind `If-Match`. Always bind values: jOOQ and drivers quote the SQL of a failed statement in exceptions
+- **`JooqQueryBuilder`** — translates the `SpeedyQuery` condition tree into jOOQ `Condition`s with automatic JOINs for
+  associations
+- **`JooqPkQueryBuilder`** — primary key lookups and conditions
+- **`dialect/`** — everything database-specific: identifier case, column types, comparisons, error codes, `RETURNING`
 
 ### REST API Endpoints
 
@@ -109,17 +134,20 @@ Base path: `/speedy/v1/{EntityName}`
 | `GET`         | `/$metadata`        | Returns full metamodel as JSON                                                               |
 | `POST`        | `/{Entity}/$query`  | Advanced query with JSON body (`$from`, `$where`, `$orderBy`, `$page`, `$expand`, `$select`) |
 | `POST`        | `/{Entity}/$create` | Bulk create from JSON array                                                                  |
-| `PUT`/`PATCH` | `/{Entity}/$update` | Update single entity by PK in body                                                           |
+| `PATCH`       | `/{Entity}/$update` | Partial update by PK in body                                                                 |
+| `PUT`         | `/{Entity}/$update` | Full replace by PK in body; omitted nullable fields are reset                                |
 | `DELETE`      | `/{Entity}/$delete` | Bulk delete by PK array                                                                      |
 
 ### Error Handling
 
-Exception hierarchy: `SpeedyHttpException` (checked) with subclasses `BadRequestException` (400), `NotFoundException` (
-404), `InternalServerError` (500), and `SpeedyHttpRuntimeException` (unchecked variant).
+Exception hierarchy: `SpeedyHttpException` (checked) with subclasses `BadRequestException` (400), `ForbiddenException`
+(403), `NotFoundException` (404), `PreconditionFailedException` (412), `PayloadTooLargeException` (413),
+`InternalServerError` (500), `NotImplementedException` (501), and `SpeedyHttpRuntimeException` (unchecked variant).
 
-`SpeedyFactory.processReqV2()` catches `SpeedyHttpException` → `Exception` → `Throwable` at the top level.
-`ExceptionUtils` writes JSON error responses (`{"status":..., "message":..., "timestamp":...}`) and maps persistence
-exceptions to HTTP status codes.
+`SpeedyFactory.processReqV2()` catches everything except `Error` at the top level. `DefaultExceptionMapper` turns the
+exception into a status and message, asking the application's `@SpeedyControllerAdvice` handlers first and masking the
+message of unhandled 5xx errors. The response (`{"status":..., "message":..., "timestamp":...}`) is written with the
+negotiated serializer. Native database errors are translated by `SpeedyBackend.classify()`.
 
 Validation errors from `DefaultFieldValidator` are accumulated and thrown as a single `BadRequestException`.
 
@@ -129,8 +157,11 @@ All in `speedy-commons/.../annotations/`:
 
 - `@SpeedyEvent` — marks event handler methods (`value` = entity name, `eventType` = array of `SpeedyEventType`)
 - `@SpeedyValidator` — marks custom validator methods (`entity` = entity name, `requests` = array of
-  `SpeedyValidationRequestType`)
-- `@SpeedyAction` — gates CRUD operations per entity/field (`ActionType[]`: READ, CREATE, UPDATE, DELETE, ALL)
+  `SpeedyValidationRequestType`, `replacesDefault` = skip the built-in checks)
+- `@SpeedyAction` — gates operations per entity/field (`ActionType[]`: READ, CREATE, UPDATE, REPLACE, DELETE, ALL)
+- `@SpeedyBulk` — allows requests with several items, per `BulkOperation`
+- `@SpeedyETag` — the field Speedy uses as the version for `ETag` / `If-Match`
+- `@SpeedyAssociation` — treats a scalar foreign-key column as an association
 - `@SpeedyControllerAdvice` — marker for classes that contain `@SpeedyExceptionHandler` methods; scanned by
   `AdviceExceptionMapper`
 - `@SpeedyExceptionHandler` — method-level, maps `Throwable` types to an HTTP `status` and optional custom message (
@@ -155,26 +186,27 @@ User-facing documentation lives in [`docs/`](docs/README.md). Keep docs updated 
 
 ### Chain of Responsibility
 
-The 15 handlers are arranged in **multiple sub-chains** (one per lifecycle phase), each a `List<Handler>` iterated
-sequentially via a `for` loop in `SpeedyEngineImpl.run()`. Handlers do **not** hold a `next` reference. Sub-chains
-are wired inline in `SpeedyEngineImpl`'s constructor. Individual handlers are unaware of their position in the chain.
+The handlers are arranged in **multiple sub-chains** (one per lifecycle phase), each a `List<Handler>` iterated
+sequentially via a `for` loop in `DefaultSpeedyEngine.run()`. Handlers do **not** hold a `next` reference and are unaware
+of their position in the chain.
 
 ### Builder Pattern
 
 - **`MetaModelBuilder`** / `EntityBuilder` / `FieldBuilder` / `KeyFieldBuilder` — fluent API for constructing the
   metamodel. Entry point: `MetadataBuilder.builder()`.
-- **`ResponseContextBuilder`** — builds `IResponseContext` for response serialization.
-- **`SpeedyClient`** (Java client) — fluent builders for GET/query/create/update/delete requests.
+- **`PolicyBuilder`** — builds the request-scoped `SpeedyAuthContext`.
+- **`Speedy`** (Java client) — fluent builders for get/query/create/update/replace/delete requests.
 
 ### Strategy Pattern
 
-- **`QueryProcessor`** interface — implemented by `JooqQueryProcessorImpl` (in `speedy-jooq-query-processor`), swappable
-  for other DB backends.
+- **`SpeedyBackend`** interface — implemented by `JooqBackend` (in `speedy-qp-jooq`), swappable for other databases;
+  `DefaultQueryProcessor` drives whichever is present.
 - **`MetaModelProcessor`** interface — `JpaMetaModelProcessorV2` (JPA scan) or `FileMetaModelProcessor` (JSON file).
-- **`IResponseSerializerV2`** interface — `JSONResponseSerializer` (entity list, count, error, metadata),
-  field-level predicate for key-only serialization.
+- **`ISpeedyIoProvider`** interface — JSON, XML and YAML readers and writers. `DefaultRequestParser` and
+  `DefaultResponseSerializer` are format-agnostic and work on top of them.
+- **`SpeedyTransport`** interface (Java client) — JDK `HttpClient`, `RestTemplate`, `MockMvc`.
 - **`TypeConverter`** — type conversion between `SpeedyValue` and DB types (jOOQ backend, dialect-aware).
-- **`FieldRule`** interface — 25 composable validation rule implementations.
+- **`FieldRule`** / **`QueryRule`** interfaces — composable validation rules for values and for queries.
 
 ### SPI / Plugin Pattern
 
@@ -215,29 +247,26 @@ decoupled from the database.
 
 ### Module-Level Test Organization
 
-| Module                        | Location                                                                          | Test Type                                                                          |
-|-------------------------------|-----------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| `speedy-commons`              | `src/test/java/.../validation/`, `metadata/`, `mappings/`, `io/`                  | Unit tests for value types, metadata builders, serializer/deserializer round-trips |
-| `speedy-core`                 | `src/test/java/.../query/jooq/`, `parser/`, `helpers/`, `deserializer/`, `utils/` | Unit tests for query builders, URI parsing, data conversion                        |
-| `speedy-mp-jpa`             | `src/test/java/.../processors/`, `util/`                                          | Unit tests for JPA metamodel processor                                             |
-| `speedy-jooq-query-processor` | `src/test/java/.../jooq/impl/query/`                                              | Unit tests for jOOQ query builder, SQL generation, type conversion                 |
-| `speedy-mp-json`          | `src/test/java/.../file/impl/`                                                    | Unit tests for file-based metamodel                                                |
-| `speedy-java-client`          | `src/test/java/.../QueryTest.java`                                                | Unit tests for client builders                                                     |
-| `speedy-test-app`             | `src/test/java/.../url/`, `query/`, `entity/`, `client/`, `validation/`           | **Integration tests** (`@SpringBootTest` + H2)                                     |
+| Module                        | Location (under `src/test/java/.../speedy/`)                                   | Test Type |
+|-------------------------------|--------------------------------------------------------------------------------|-----------|
+| `speedy-commons`              | `conversion/`, `metadata/`, `models/`, `policy/`, `validation/rules/`, `utils/` | Unit tests for value types, conversion, metadata builders, policies, rules |
+| `speedy-core`                 | `backend/`, `handlers/`, `parser/`, `policy/`, `serialization/`, `validation/`  | Unit tests for the engine, URI and body parsing, validation |
+| `speedy-mp-jpa`               | `jpa/impl/`                                                                    | Unit tests for the JPA metamodel processor |
+| `speedy-mp-json`              | `file/impl/`                                                                   | Unit tests for the file-based metamodel |
+| `speedy-qp-jooq`              | `jooq/impl/`                                                                   | Unit tests for dialects, SQL generation, type conversion |
+| `speedy-io-*`                 | `json/`, `xml/`, `yaml/`                                                       | Unit tests for the wire formats |
+| `spring-boot-starter-speedy-api` | (root)                                                                      | Auto-configuration conditions and properties |
+| `speedy-client`               | `client/`                                                                      | Unit tests for builders, formats, transports |
+| `speedy-test-app`             | `url/`, `query/`, `entity/`, `client/`, `policy/`, `bulk/`, `transaction/`, `io/`, `validation/` | **Integration tests** (`@SpringBootTest`) |
 
 ### Integration Test Structure (`speedy-test-app`)
 
 - Annotated with `@SpringBootTest(webEnvironment = MOCK)` + `@AutoConfigureMockMvc`
-- H2 in-memory database (`jdbc:h2:mem:bootapp;DB_CLOSE_DELAY=-1`)
-- Tests organized by functional area:
-    - **URL-based CRUD**: `url/SpeedyGetTest.java`, `SpeedyPostTest.java`, `SpeedyPutTest.java`, `SpeedyDeleteTest.java`
-    - **Query DSL**: `query/SpeedyV2*Test.java` (where clauses, paging, ordering, expands, FK traversal, contains,
-      negatives)
-    - **Validation**: `validation/CategoryValidationIT.java`, `ProductDefaultValidationIT.java`,
-      `DateValidationIT.java`, `WebsiteUrlValidationIT.java`
-    - **Client**: `client/SpeedyApiTest.java`, `CompanyEventTest.java`, `EventExceptionTest.java`,
-      `CompanyEnumTest.java`, `TaskEnumTest.java`
-    - **Entity**: `entity/PkUuidTestTest.java` (UUID PK handling)
+- H2 in-memory database by default (`jdbc:h2:mem:bootapp;DB_CLOSE_DELAY=-1`). Set `SPRING_PROFILES_ACTIVE` to `hsqldb` or
+  `sqlite` to run against those, also embedded, or to `postgres` or `mysql` with a running server (`db-tests/run-test.py`)
+- All test classes in one JVM share the database, and their order differs between machines. A test must find its own rows
+  by a value only it uses, and remove them if other tests count rows
+- Use `PolicyTestConfiguration` to run a request under a specific policy; everything else runs with `allowByDefault()`
 
 ## Coding Conventions
 
@@ -260,9 +289,9 @@ log.info("Entity #{} failed",i, e);
 
 ### CI/CD
 
-- **`main.yml`**: PR checks on `main` — Ubuntu, JDK 17. Job `build` runs `mvn clean install` (H2); if it
-  passes and the PR touches code (not docs-only), job `db-tests` runs the `speedy-test-app` suite against
-  real Postgres + MySQL service containers (mirrors `db-tests/run-test.py`)
-- **`release.yml`**: Release on `release` branch — signs with GPG, deploys to Maven Central via `central-portal`
-  profile, bumps version, tags `v<version>`
-- **`verify.yml`**: Pre-release verification — validates GPG key, tests Central Portal connectivity, compiles
+- **`main.yml`**: PR checks on `main`. Runs `mvn clean install` (H2); if it passes and the PR touches code, runs the
+  `speedy-test-app` suite against Postgres and MySQL containers and against HSQLDB and SQLite, then a release dry run
+  (credentials, GPG key, Central Portal)
+- **`release.yml`**: runs on every push to `main` that changes more than docs, Markdown, load tests or `.github`. Bumps the
+  patch version from the latest one on Maven Central, signs, publishes, and pushes the tag `v<version>`. The version
+  bump is only on the tag, so the POMs on `main` stay behind the released version

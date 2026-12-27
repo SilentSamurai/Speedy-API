@@ -35,6 +35,10 @@ Speedy speedy = Speedy.builder()
         .build();
 ```
 
+The URL in `request.url()` is complete and already percent-encoded. Send it as it is: if your HTTP library accepts URL
+*templates* as strings (as `RestTemplate` and `WebClient` do), pass `URI.create(request.url())` instead, or it is encoded
+twice. Return 4xx and 5xx responses rather than throwing, so that the client can turn them into its own exceptions.
+
 ### Testing with MockMvc
 
 `SpeedyTest` mirrors the same builder API but returns `SpeedyTestResult`, which carries the status code for
@@ -55,7 +59,7 @@ SpeedyTest speedy = SpeedyTest.mockMvc(mockMvc);
 SpeedyResult result = speedy.create("Category")
         .field("name", "cat-client-1")
         .execute();
-Category created = result.first(Category.class);
+String id = result.first(Category.class).getId();   // the response contains only the primary key
 
 // Foreign-key fields via dot notation
 speedy.create("Product")
@@ -83,6 +87,10 @@ List<User> users = speedy.get("User")
         .execute()
         .list(User.class);
 ```
+
+A value passed to `key(...)` is always taken literally and is encoded for the URL, so it can contain spaces, `&`, quotes
+or any other character. Text starting with `$` is not a field reference here; use `query(...)` to compare two fields.
+Dot notation reaches a related entity: `.key("category.id", categoryId)`.
 
 ### Update — PATCH (partial)
 
@@ -198,8 +206,9 @@ try {
 | `SpeedyServerException`           | 500+                |
 | `SpeedyConnectionException`       | network failure     |
 | `SpeedyDeserializationException`  | JSON parse failure  |
+| `SpeedyException`                 | any other, e.g. 403, 412 or 413 — see `statusCode()` |
 
-All of the above extend `SpeedyException`, so a single `catch (SpeedyException e)` handles every case if you don't
+The specific exceptions extend `SpeedyException`, so a single `catch (SpeedyException e)` handles every case if you don't
 need to distinguish them.
 
 ## Interceptors
@@ -236,8 +245,8 @@ class CategoryControllerTest {
         speedy.create("Category")
                 .field("name", "test-category")
                 .execute()
-                .expectCreated()
-                .expectJsonPath("$.payload[0].name", "test-category");
+                .expectOk()
+                .expectJsonPathExists("$.payload[0].id");
     }
 }
 ```

@@ -1,11 +1,15 @@
 # Speedy-API
 
-Create CRUD Api for all your JPA Entities
+Create CRUD and query APIs for all your JPA entities, without writing controllers.
 
 ![example workflow](https://github.com/silentsamurai/Speedy-API/actions/workflows/main.yml/badge.svg)
 <BR>
 ![example workflow](https://github.com/silentsamurai/Speedy-API/actions/workflows/release.yml/badge.svg)
 
-#### Getting Started
+#### Where to start
 
-[Getting Started](https://silentsamurai.github.io/Speedy-API/#/getting-started)
+- [Getting Started](getting-started.md): dependency, configuration, first entity
+- [Request-Scoped Authorization](policy-authorization.md): access is denied by default, so read this next
+- [GET](get-operation.md) and [QUERY](query-operation.md) operations for reading,
+  [POST](post-operation.md), [PUT / PATCH](put-operation.md) and [DELETE](delete-operation.md) for writing
+- [Java Client](java-client.md)
