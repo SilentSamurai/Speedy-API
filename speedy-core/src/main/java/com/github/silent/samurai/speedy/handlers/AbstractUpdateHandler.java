@@ -6,6 +6,7 @@ import com.github.silent.samurai.speedy.events.EventProcessor;
 import com.github.silent.samurai.speedy.exceptions.NotFoundException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.Handler;
+import com.github.silent.samurai.speedy.interfaces.backend.ExpectedVersion;
 import com.github.silent.samurai.speedy.interfaces.backend.QueryProcessor;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.request.SpeedyBody;
@@ -18,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /// Shared terminal write handler for PATCH ({@link UpdateHandler}) and PUT ({@link ReplaceHandler}).
 /// Authorization ({@link UpdateAuthorizationPreflight}), PRE_UPDATE events
@@ -64,6 +66,13 @@ public abstract class AbstractUpdateHandler implements Handler {
                                             SpeedyEntityKey pk,
                                             SpeedyEntity entity) throws SpeedyHttpException;
 
+    /// {@link #persist(QueryProcessor, SpeedyEntityKey, SpeedyEntity)} for a request whose If-Match
+    /// header pinned the row to one version.
+    protected abstract SpeedyEntity persist(QueryProcessor queryProcessor,
+                                            SpeedyEntityKey pk,
+                                            SpeedyEntity entity,
+                                            ExpectedVersion expected) throws SpeedyHttpException;
+
     /// Human-readable operation name used in transaction log lines (e.g. "Update", "Replace").
     protected abstract String operationLabel();
 
@@ -74,7 +83,10 @@ public abstract class AbstractUpdateHandler implements Handler {
         EventProcessor eventProcessor = context.get(EventProcessor.class);
         QueryProcessor queryProcessor = context.get(QueryProcessor.class);
 
-        SpeedyEntity saved = persist(queryProcessor, pk, entity);
+        Optional<ExpectedVersion> expected = context.find(ExpectedVersion.class);
+        SpeedyEntity saved = expected.isPresent()
+                ? persist(queryProcessor, pk, entity, expected.get())
+                : persist(queryProcessor, pk, entity);
         if (saved == null) {
             throw new NotFoundException();
         }

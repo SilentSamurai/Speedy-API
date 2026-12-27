@@ -5,13 +5,11 @@ import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
-import com.github.silent.samurai.speedy.interfaces.query.BinaryCondition;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
 import com.github.silent.samurai.speedy.serialization.MapStructureReader;
 import com.github.silent.samurai.speedy.serialization.StructureToQuery;
 
-import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -60,24 +58,12 @@ public class QueryCondition {
         }
     }
 
-    /// The entity fields this condition compares against — the left-hand column of every leaf
-    /// predicate, ignoring the value operands (literals or {@code ${variable}} references). Used to
-    /// enforce that a field cannot silently gate a write the caller can't otherwise read (see
+    /// The entity fields this condition reads — both sides of every leaf predicate, so a
+    /// {@code $field} operand counts while literals and {@code ${variable}} references do not. Used
+    /// to enforce that a field cannot silently gate a write the caller can't otherwise read (see
     /// {@code PolicyEngine#writeConditionFields}).
     public Set<FieldMetadata> referencedFields(EntityMetadata entityMetadata) throws SpeedyHttpException {
-        Set<FieldMetadata> fields = new LinkedHashSet<>();
-        collectFields(ensureParsed(entityMetadata), fields);
-        return fields;
-    }
-
-    private static void collectFields(Condition condition, Set<FieldMetadata> out) {
-        if (condition instanceof BooleanCondition bc) {
-            for (Condition sub : bc.getConditions()) {
-                collectFields(sub, out);
-            }
-        } else if (condition instanceof BinaryCondition bc) {
-            out.add(bc.getField().getMetadataForParsing());
-        }
+        return ConditionFields.referencedBy(ensureParsed(entityMetadata));
     }
 
     private Condition ensureParsed(EntityMetadata entityMetadata) throws SpeedyHttpException {

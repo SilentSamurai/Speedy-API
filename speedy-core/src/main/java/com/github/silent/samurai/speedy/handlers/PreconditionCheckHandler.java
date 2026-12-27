@@ -5,7 +5,9 @@ import com.github.silent.samurai.speedy.exceptions.BadRequestException;
 import com.github.silent.samurai.speedy.exceptions.PreconditionFailedException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.Handler;
+import com.github.silent.samurai.speedy.interfaces.backend.ExpectedVersion;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
+import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.request.SpeedyBody;
 import com.github.silent.samurai.speedy.models.*;
 import com.github.silent.samurai.speedy.parser.SpeedyUriContext;
@@ -19,6 +21,10 @@ import java.util.List;
 /// protection is possible, so the client is never falsely assured of one); and otherwise the
 /// persisted row loaded by {@link ExistsInDbCheckHandler} is compared with the supplied tag. Missing
 /// rows are rejected by that preflight handler before this handler runs; a tag mismatch is 412.
+///
+/// Passing here is not yet a guarantee, because the row can still change before it is written. The
+/// matched version is therefore published as an {@link ExpectedVersion}, which the write handlers
+/// make a condition of the write itself. {@code If-Match: *} accepts any version and publishes none.
 ///
 /// @see EtagUtil
 public class PreconditionCheckHandler implements Handler {
@@ -49,6 +55,10 @@ public class PreconditionCheckHandler implements Handler {
         String currentEtag = EtagUtil.computeEtag(current).orElse(null);
         if (!EtagUtil.ifMatchSatisfied(ifMatch, currentEtag)) {
             throw new PreconditionFailedException("If-Match precondition failed for " + entityMetadata.getName());
+        }
+        if (!EtagUtil.isAnyVersion(ifMatch)) {
+            FieldMetadata versionField = entityMetadata.getVersionField().get();
+            context.put(new ExpectedVersion(versionField, current.get(versionField)));
         }
     }
 

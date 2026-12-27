@@ -53,7 +53,6 @@ public class DefaultRequestParser implements IRequestBodyParser {
     public SpeedyCreateBody parseCreate(byte[] rawBody, EntityMetadata entity,
                                         QueryProcessor queryProcessor) throws SpeedyHttpException {
         List<SpeedyEntity> entities = new LinkedList<>();
-        List<SpeedyEntityKey> keysToCheck = new LinkedList<>();
         try (StructureReader r = reader.readDocument(rawBody)) {
             // Accept either a bare JSON object (single entity shorthand) or an
             // array of objects (one or more entities); anything else is rejected.
@@ -64,24 +63,18 @@ public class DefaultRequestParser implements IRequestBodyParser {
                     if (elementKind != Kind.OBJECT) {
                         throw new BadRequestException("in-valid content");
                     }
-                    addParsedEntity(r, entity, entities, keysToCheck);
+                    entities.add(builder.fromEntity(entity, r));
                 }
             } else if (rootKind == Kind.OBJECT) {
-                addParsedEntity(r, entity, entities, keysToCheck);
+                entities.add(builder.fromEntity(entity, r));
             } else {
                 throw new BadRequestException("no content to process");
             }
         }
         // Bulk gating (multi-element rejection for entities not opted in via @SpeedyBulk)
         // is enforced downstream per-operation by IsBulkEnableCheckHandler in the create/update/
-        // replace/delete chains, so PATCH and PUT can be toggled independently.
-        // Batch existence check: one query instead of N
-        if (!keysToCheck.isEmpty()) {
-            java.util.Set<SpeedyEntityKey> existing = queryProcessor.findExistingKeys(keysToCheck);
-            if (!existing.isEmpty()) {
-                throw new BadRequestException("Entity already present.");
-            }
-        }
+        // replace/delete chains, so PATCH and PUT can be toggled independently. Likewise, keys that
+        // already exist are rejected by AbsentInDbCheckHandler once the caller is authorized.
         return SpeedyCreateBody.builder()
                 .entities(entities)
                 .build();
@@ -156,18 +149,6 @@ public class DefaultRequestParser implements IRequestBodyParser {
         return SpeedyDeleteBody.builder()
                 .keys(keys)
                 .build();
-    }
-
-    /// Parses one entity from the reader's current object token, appending it to {@code entities}
-    /// and — when its primary key is fully present — its key to {@code keysToCheck}.
-    private void addParsedEntity(StructureReader r, EntityMetadata entity,
-                                 List<SpeedyEntity> entities, List<SpeedyEntityKey> keysToCheck)
-            throws SpeedyHttpException {
-        SpeedyEntity parsed = builder.fromEntity(entity, r);
-        if (builder.isKeyComplete(entity, parsed)) {
-            keysToCheck.add(builder.toKey(entity, parsed));
-        }
-        entities.add(parsed);
     }
 
     /// Parses one key object from the reader's current object token, requiring a complete primary key.

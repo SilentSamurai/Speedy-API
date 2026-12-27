@@ -2,9 +2,11 @@ package com.github.silent.samurai.speedy.backend;
 
 import com.github.silent.samurai.speedy.exceptions.InternalServerError;
 import com.github.silent.samurai.speedy.exceptions.NotFoundException;
+import com.github.silent.samurai.speedy.exceptions.PreconditionFailedException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpRuntimeException;
 import com.github.silent.samurai.speedy.helpers.MetadataUtil;
+import com.github.silent.samurai.speedy.interfaces.backend.ExpectedVersion;
 import com.github.silent.samurai.speedy.interfaces.backend.QueryProcessor;
 import com.github.silent.samurai.speedy.interfaces.backend.SpeedyBackend;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
@@ -173,12 +175,51 @@ public class DefaultQueryProcessor implements QueryProcessor {
         }
     }
 
+    @Override
+    public SpeedyEntity update(SpeedyEntityKey pk, SpeedyEntity entity, ExpectedVersion expected)
+            throws SpeedyHttpException {
+        try {
+            speedyToRecord.toUpdateColumns(entity);
+            return writeAndRefetch(pk, entity, expected);
+        } catch (Exception e) {
+            throw wrap("Invalid Request", e);
+        }
+    }
+
+    @Override
+    public SpeedyEntity replace(SpeedyEntityKey pk, SpeedyEntity entity, ExpectedVersion expected)
+            throws SpeedyHttpException {
+        try {
+            speedyToRecord.toReplaceColumns(entity);
+            return writeAndRefetch(pk, entity, expected);
+        } catch (Exception e) {
+            throw wrap("Invalid Request", e);
+        }
+    }
+
     /// Writes the already-flattened entity by primary key and refetches the persisted row.
     /// Shared by {@link #update} (PATCH) and {@link #replace} (PUT); the only difference between
     /// them is which flatten (partial vs full-replace) runs before this.
     private SpeedyEntity writeAndRefetch(SpeedyEntityKey pk, SpeedyEntity entity) throws SpeedyHttpException {
         backend.update(pk, entity);
+        return refetch(pk, entity);
+    }
 
+    private SpeedyEntity writeAndRefetch(SpeedyEntityKey pk, SpeedyEntity entity, ExpectedVersion expected)
+            throws SpeedyHttpException {
+        if (!backend.updateIfVersion(pk, entity, expected)) {
+            throw changedSinceChecked(pk);
+        }
+        return refetch(pk, entity);
+    }
+
+    /// The row passed the If-Match check but no longer carries that version: another request got in
+    /// between. Same status and wording as a tag that was already stale when it arrived.
+    private static PreconditionFailedException changedSinceChecked(SpeedyEntityKey pk) {
+        return new PreconditionFailedException("If-Match precondition failed for " + pk.getMetadata().getName());
+    }
+
+    private SpeedyEntity refetch(SpeedyEntityKey pk, SpeedyEntity entity) throws SpeedyHttpException {
         List<SpeedyEntity> rows = backend.selectByKeys(List.of(pk));
         if (rows.isEmpty()) {
             throw new NotFoundException("Entity not found for PK: " + pk);
@@ -206,6 +247,21 @@ public class DefaultQueryProcessor implements QueryProcessor {
             List<SpeedyEntity> entities = refetchInKeyOrder(pks, entityMetadata);
             backend.deleteByKeys(pks);
             return entities;
+        } catch (Exception e) {
+            throw wrap("Invalid Request", e);
+        }
+    }
+
+    @Override
+    public SpeedyEntity delete(SpeedyEntityKey pk, ExpectedVersion expected) throws SpeedyHttpException {
+        try {
+            // Read before deleting, since the deleted row is what the caller gets back. It cannot be
+            // a different version from the one deleted: the delete itself insists on `expected`.
+            List<SpeedyEntity> rows = refetchInKeyOrder(List.of(pk), pk.getMetadata());
+            if (rows.isEmpty() || !backend.deleteIfVersion(pk, expected)) {
+                throw changedSinceChecked(pk);
+            }
+            return rows.get(0);
         } catch (Exception e) {
             throw wrap("Invalid Request", e);
         }

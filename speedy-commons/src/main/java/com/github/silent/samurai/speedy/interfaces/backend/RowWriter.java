@@ -27,7 +27,24 @@ public interface RowWriter {
 
     void update(SpeedyEntityKey pk, SpeedyEntity columns) throws SpeedyHttpException;
 
+    /// Like {@link #update}, but writes only if the row still carries {@code expected}. Returns
+    /// whether it did; {@code false} means nothing was written because the row has changed or is gone.
+    ///
+    /// The comparison and the write must be one atomic step (e.g. {@code UPDATE ... WHERE pk = ? AND
+    /// version = ?} and its affected-row count). A backend that cannot do that keeps this default,
+    /// so an {@code If-Match} request fails instead of being given protection it does not have.
+    default boolean updateIfVersion(SpeedyEntityKey pk, SpeedyEntity columns, ExpectedVersion expected)
+            throws SpeedyHttpException {
+        throw new UnsupportedOperationException("updateIfVersion not supported by this backend");
+    }
+
     /// Deletes every row identified by {@code keys} (single-key {@code IN} or composite-key {@code OR}
     /// is the backend's concern). Returns without effect for empty input.
     void deleteByKeys(List<SpeedyEntityKey> keys) throws SpeedyHttpException;
+
+    /// Deletes the row only if it still carries {@code expected}, under the same atomicity contract
+    /// as {@link #updateIfVersion}. Returns whether the row was deleted.
+    default boolean deleteIfVersion(SpeedyEntityKey key, ExpectedVersion expected) throws SpeedyHttpException {
+        throw new UnsupportedOperationException("deleteIfVersion not supported by this backend");
+    }
 }

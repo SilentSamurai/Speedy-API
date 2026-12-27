@@ -9,12 +9,14 @@ import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.KeyFieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.query.SpeedyQuery;
+import com.github.silent.samurai.speedy.interfaces.backend.ExpectedVersion;
 import com.github.silent.samurai.speedy.interfaces.backend.SpeedyBackend;
 import com.github.silent.samurai.speedy.jooq.impl.conversion.TypeConverter;
 import com.github.silent.samurai.speedy.jooq.impl.Dialects;
 import com.github.silent.samurai.speedy.models.SpeedyCollection;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.SpeedyEntityKey;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.DeleteQuery;
 import org.jooq.Field;
@@ -23,6 +25,7 @@ import org.jooq.InsertSetStep;
 import org.jooq.Record;
 import org.jooq.Result;
 import org.jooq.SQLDialect;
+import org.jooq.UpdateConditionStep;
 import org.jooq.UpdateSetFirstStep;
 import org.jooq.UpdateSetMoreStep;
 import org.jooq.conf.RenderNameStyle;
@@ -233,6 +236,33 @@ public class JooqBackend implements SpeedyBackend {
 
     @Override
     public void update(SpeedyEntityKey pk, SpeedyEntity entity) throws SpeedyHttpException {
+        UpdateConditionStep<Record> update = buildUpdate(pk, entity);
+        if (update != null) {
+            update.execute();
+        }
+    }
+
+    @Override
+    public boolean updateIfVersion(SpeedyEntityKey pk, SpeedyEntity entity, ExpectedVersion expected)
+            throws SpeedyHttpException {
+        UpdateConditionStep<Record> update = buildUpdate(pk, entity);
+        if (update == null) {
+            // Nothing to write, so nothing to overwrite; still report whether the version holds.
+            return dsl().fetchExists(JooqUtil.getTable(pk.getMetadata(), dialect),
+                    new JooqPkQueryBuilder(dsl(), dialect, converter).pkCondition(pk).and(versionCondition(expected)));
+        }
+        return update.and(versionCondition(expected)).execute() == 1;
+    }
+
+    /// Compared in the same dialect-aware form as a key, so the value read back from the row matches
+    /// the row it came from even where the stored form is not canonical.
+    private Condition versionCondition(ExpectedVersion expected) throws SpeedyHttpException {
+        FieldMetadata field = expected.field();
+        return JooqUtil.getComparableColumn(field, dialect).eq(converter.toColumnType(expected.value(), field));
+    }
+
+    /// Builds the UPDATE of one row by primary key, or {@code null} if the entity sets no column.
+    private UpdateConditionStep<Record> buildUpdate(SpeedyEntityKey pk, SpeedyEntity entity) throws SpeedyHttpException {
         EntityMetadata entityMetadata = entity.getMetadata();
         UpdateSetFirstStep<Record> updateQuery = dsl().update(JooqUtil.getTable(entityMetadata, dialect));
         UpdateSetMoreStep<Record> step = null;
@@ -247,16 +277,10 @@ public class JooqBackend implements SpeedyBackend {
             }
         }
         if (step == null) {
-            return;
+            return null;
         }
-        for (KeyFieldMetadata keyFieldMetadata : pk.getMetadata().getKeyFields()) {
-            Object value = converter.toColumnType(pk.get(keyFieldMetadata), keyFieldMetadata);
-            // Comparable form, as every other key lookup uses — an UPDATE that addressed the raw
-            // column would miss exactly the rows a SELECT by the same key finds.
-            Field<Object> field = JooqUtil.getComparableColumn(keyFieldMetadata, dialect);
-            step.where(field.equal(value));
-        }
-        step.execute();
+        // The shared key condition, so an UPDATE addresses exactly the rows a SELECT by the same key finds.
+        return step.where(new JooqPkQueryBuilder(dsl(), dialect, converter).pkCondition(pk));
     }
 
     @Override
@@ -272,6 +296,14 @@ public class JooqBackend implements SpeedyBackend {
         DeleteQuery<Record> deleteQuery = dsl().deleteQuery(JooqUtil.getTable(entityMetadata, dialect));
         deleteQuery.addConditions(new JooqPkQueryBuilder(dsl(), dialect, converter).keysCondition(keys));
         deleteQuery.execute();
+    }
+
+    @Override
+    public boolean deleteIfVersion(SpeedyEntityKey key, ExpectedVersion expected) throws SpeedyHttpException {
+        return dsl().deleteFrom(JooqUtil.getTable(key.getMetadata(), dialect))
+                .where(new JooqPkQueryBuilder(dsl(), dialect, converter).pkCondition(key))
+                .and(versionCondition(expected))
+                .execute() == 1;
     }
 
     // ---- BackendSession ----

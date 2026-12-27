@@ -81,11 +81,15 @@ class PkUuidTestTest {
 
     /// Tests querying PkUuidTest entities via the POST `/speedy/v1/PkUuidTest/$query` endpoint.
     /// Verifies that UUID primary keys are returned as valid UUID strings in the JSON response payload.
+    ///
+    /// Filters on a name only this test uses. Other classes add rows to the same table, and an
+    /// unfiltered, unordered query returns just the first page of them, so whether this row was on
+    /// it depended on which classes had run before.
     @Test
     void query() throws Exception {
-
+        String name = "query-" + UUID.randomUUID();
         PkUuidTest test = new PkUuidTest();
-        test.setName("test");
+        test.setName(name);
         test.setDescription("desc");
 
         pkUuidTestRepository.save(test);
@@ -94,6 +98,7 @@ class PkUuidTestTest {
                 .content(CommonUtil.json().writeValueAsString(
                         SpeedyQuery
                                 .from("PkUuidTest")
+                                .where(SpeedyQuery.condition("name", SpeedyQuery.eq(name)))
                                 .prettyPrint()
                                 .build()
                 ))
@@ -105,7 +110,7 @@ class PkUuidTestTest {
                 .andDo(MockMvcResultHandlers.print())
                 .andExpect(MockMvcResultMatchers.jsonPath("$.payload").exists())
                 .andExpect(MockMvcResultMatchers.jsonPath("$.payload").isArray())
-                .andExpect(MockMvcResultMatchers.jsonPath("$.payload[*]", Matchers.hasSize(Matchers.greaterThanOrEqualTo(1))))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.payload[*]", Matchers.hasSize(1)))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.payload[*].id").exists())
                 .andExpect(MockMvcResultMatchers.jsonPath("$.payload[*].id").isNotEmpty())
                 .andExpect(MockMvcResultMatchers.jsonPath("$.payload[*].id")
@@ -115,7 +120,7 @@ class PkUuidTestTest {
                 .andExpect(MockMvcResultMatchers.jsonPath("$.payload[*].name")
                         .value(Matchers.everyItem(Matchers.isA(String.class))))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.payload[*].name")
-                        .value(Matchers.hasItem("test")))
+                        .value(Matchers.hasItem(name)))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.payload[*].description").exists())
                 .andExpect(MockMvcResultMatchers.jsonPath("$.payload[*].description").isNotEmpty())
                 .andExpect(MockMvcResultMatchers.jsonPath("$.payload[*].description").value(Matchers.hasItem("desc")))

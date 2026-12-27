@@ -3,6 +3,7 @@ package com.github.silent.samurai.speedy.handlers;
 import com.github.silent.samurai.speedy.enums.SpeedyEventType;
 import com.github.silent.samurai.speedy.events.EventProcessor;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
+import com.github.silent.samurai.speedy.interfaces.backend.ExpectedVersion;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.request.SpeedyBody;
 import com.github.silent.samurai.speedy.interfaces.response.SpeedyResponse;
@@ -13,6 +14,7 @@ import com.github.silent.samurai.speedy.parser.SpeedyUriContext;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
+import java.util.Optional;
 
 /// Handles DELETE /{Entity}/$delete requests with pre-parsed SpeedyDeleteBody.
 ///
@@ -46,7 +48,11 @@ public class DeleteHandler implements com.github.silent.samurai.speedy.interface
 
         try {
             queryProcessor.runInTransaction(TransactionRunner.wrap(() -> {
-                    List<SpeedyEntity> deleted = queryProcessor.delete(keys);
+                    // If-Match is only accepted for a single key, so a pinned version has one target.
+                    Optional<ExpectedVersion> expected = context.find(ExpectedVersion.class);
+                    List<SpeedyEntity> deleted = expected.isPresent()
+                            ? List.of(queryProcessor.delete(keys.get(0), expected.get()))
+                            : queryProcessor.delete(keys);
 
                     // POST-event carries the full deleted row (as it existed), not just the key.
                     for (SpeedyEntity entity : deleted) {

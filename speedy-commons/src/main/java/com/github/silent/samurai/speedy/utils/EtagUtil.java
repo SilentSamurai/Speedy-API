@@ -58,6 +58,11 @@ public final class EtagUtil {
         return matchesAny(ifMatchHeader, currentEtag);
     }
 
+    /// Whether the header is {@code *}, which asks only that the resource exists, in any version.
+    public static boolean isAnyVersion(String headerValue) {
+        return "*".equals(headerValue.trim());
+    }
+
     /// Whether the raw (possibly comma-separated) {@code If-None-Match} header value matches
     /// {@code currentEtag} — i.e. the client's cached copy is still fresh. {@code *} matches any
     /// existing resource.
@@ -69,7 +74,7 @@ public final class EtagUtil {
         if (currentEtag == null) {
             return false;
         }
-        if ("*".equals(headerValue.trim())) {
+        if (isAnyVersion(headerValue)) {
             return true;
         }
         String normalizedCurrent = normalize(currentEtag);
