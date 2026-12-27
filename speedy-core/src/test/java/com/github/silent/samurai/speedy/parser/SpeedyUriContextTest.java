@@ -30,7 +30,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.*;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -745,6 +747,81 @@ class SpeedyUriContextTest {
                 .build();
 
         assertThrows(BadRequestException.class, parser::parse);
+    }
+
+    private SpeedyQuery parse(String pathAndQuery) throws Exception {
+        return SpeedyUriContext.builder().javaTypeRegistry(javaTypeRegistry).metaModel(metaModel)
+                .requestURI(UriRoot + pathAndQuery).build().parse();
+    }
+
+    private static String onlyTextLiteral(SpeedyQuery query) {
+        BinaryCondition condition = (BinaryCondition) query.getWhere().getConditions().get(0);
+        return assertInstanceOf(Literal.class, condition.getExpression()).value().asText();
+    }
+
+    /// Only the quotes around a value are syntax; everything between them is the value.
+    @Test
+    void text_value_keeps_its_spaces_and_inner_quotes() throws Exception {
+        assertEquals("John Doe", onlyTextLiteral(parse("/Product?name=John%20Doe")));
+        assertEquals("John Doe", onlyTextLiteral(parse("/Product? name = \"John Doe\" ")));
+        assertEquals(" padded ", onlyTextLiteral(parse("/Product?name='%20padded%20'")));
+        assertEquals("O'Neil", onlyTextLiteral(parse("/Product?name=O%27Neil")));
+        assertEquals("O'Neil", onlyTextLiteral(parse("/Product?name='O%27Neil'")));
+        assertEquals("say \"hi\"", onlyTextLiteral(parse("/Product?name='say%20%22hi%22'")));
+        assertEquals("$cost", onlyTextLiteral(parse("/Product?name='$cost'")));
+    }
+
+    /// An encoded delimiter belongs to the value it was encoded in.
+    @Test
+    void encoded_delimiters_are_part_of_the_value() throws Exception {
+        assertEquals("R&D", onlyTextLiteral(parse("/Product?name=R%26D")));
+        assertEquals("a=b?c&d", onlyTextLiteral(parse("/Product?name='a%3Db%3Fc%26d'")));
+        assertEquals("50%", onlyTextLiteral(parse("/Product?name=50%25")));
+    }
+
+    @Test
+    void base_path_inside_a_value_is_left_alone() throws Exception {
+        SpeedyQuery query = parse("/Product?name='http://host/speedy/v1/Other'");
+
+        assertEquals("Product", query.getFrom().getName());
+        assertEquals("http://host/speedy/v1/Other", onlyTextLiteral(query));
+    }
+
+    @Test
+    void order_by_asc_is_the_explicit_form_of_order_by() throws Exception {
+        List<OrderBy> orders = parse("/Product?$orderByAsc='name'&$orderByDesc='cost'").getOrderByList();
+
+        assertEquals(2, orders.size());
+        assertEquals("name", orders.get(0).getField().getFieldMetadata().getOutputPropertyName());
+        assertEquals(OrderByOperator.ASC, orders.get(0).getOperator());
+        assertEquals("cost", orders.get(1).getField().getFieldMetadata().getOutputPropertyName());
+        assertEquals(OrderByOperator.DESC, orders.get(1).getOperator());
+    }
+
+    @Test
+    void repeated_expand_and_select_accumulate() throws Exception {
+        assertEquals(Set.of("productItem", "productItem.category", "other"),
+                parse("/ComposedProduct?$expand='productItem'&$expand='productItem.category'&$expand=other").getExpand());
+        assertEquals(Set.of("id", "name", "cost"),
+                parse("/Product?$select=id,name&$select=cost").getSelect());
+    }
+
+    /// The documented style puts spaces around names. Filters always accepted it; the `$` parameters
+    /// ignored it silently.
+    @Test
+    void spaces_around_system_parameter_names_are_ignored() throws Exception {
+        SpeedyQuery query = parse("/Product ? $pageSize = 7 & $pageNo = 2 & $select = id & $expand = 'x'");
+
+        assertEquals(7, query.getPageInfo().getPageSize());
+        assertEquals(2, query.getPageInfo().getPageNo());
+        assertEquals(Set.of("id"), query.getSelect());
+        assertEquals(Set.of("x"), query.getExpand());
+    }
+
+    @Test
+    void negative_page_number_throws() {
+        BadRequestException ex = assertThrows(BadRequestException.class, () -> parse("/Product?$pageNo=-1"));
+        assertTrue(ex.getMessage().contains("Page number must be >= 0"));
     }
 
     @Test

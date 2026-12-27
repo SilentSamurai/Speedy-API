@@ -34,8 +34,7 @@ public class RequestParserHandler implements com.github.silent.samurai.speedy.in
     @Override
     public void process(SpeedyContext context) throws SpeedyHttpException {
         HttpServletRequest request = context.get(HttpServletRequest.class);
-        String method = request.getMethod();
-        SpeedyHttpMethod httpMethod = SpeedyHttpMethod.valueOf(method);
+        SpeedyHttpMethod httpMethod = SpeedyHttpMethod.fromRequest(request.getMethod());
         SpeedyHeaders headers = new SpeedyHeaders(extractHeaders(request));
 
         context.put(httpMethod);

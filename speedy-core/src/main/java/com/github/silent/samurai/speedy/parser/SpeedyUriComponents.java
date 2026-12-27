@@ -28,44 +28,41 @@ public final class SpeedyUriComponents {
     }
 
     /**
-     * Parses a still-percent-encoded URI: the input is URL-decoded once, then split.
+     * Splits a raw request URI into path segments and query parameters, then decodes each part.
      *
-     * <p>Pass the raw request URI here <em>exactly once</em>. Callers that have already decoded the
-     * URI must use {@link #parseDecoded(String)} instead — decoding twice corrupts any value that
-     * legitimately contains a percent sign or an encoded delimiter.</p>
+     * <p>In that order: an encoded {@code &}, {@code =} or {@code ?} is part of the value it was
+     * encoded in, and decoding first would turn it into a delimiter. The input must therefore still
+     * be percent-encoded, and is decoded exactly once.</p>
+     *
+     * <p>Whitespace around a parameter name is dropped, because the relaxed form allows
+     * {@code $pageSize = 10 & $pageNo = 2}. Values are returned as written.</p>
      */
     public static SpeedyUriComponents parse(String uri) {
-        return parseDecoded(URLDecoder.decode(uri, StandardCharsets.UTF_8));
-    }
-
-    /**
-     * Splits an already-decoded URI into path segments and query parameters without decoding again.
-     * Decoding is split-then-* here, so an encoded {@code &}/{@code =} inside a value is treated as a
-     * delimiter — matching the behaviour of the Spring {@code UriComponentsBuilder} this replaced.
-     */
-    static SpeedyUriComponents parseDecoded(String decoded) {
-        int queryStart = decoded.indexOf('?');
-        String path = queryStart >= 0 ? decoded.substring(0, queryStart) : decoded;
-        String query = queryStart >= 0 ? decoded.substring(queryStart + 1) : "";
+        int queryStart = uri.indexOf('?');
+        String path = queryStart >= 0 ? uri.substring(0, queryStart) : uri;
+        String query = queryStart >= 0 ? uri.substring(queryStart + 1) : "";
 
         List<String> segments = Arrays.stream(path.split("/"))
                 .filter(segment -> !segment.isEmpty())
+                .map(SpeedyUriComponents::decode)
                 .toList();
 
         Map<String, List<String>> parameters = new LinkedHashMap<>();
-        if (!query.isEmpty()) {
-            for (String parameter : query.split("&", -1)) {
-                if (parameter.isEmpty()) {
-                    continue;
-                }
-                int equals = parameter.indexOf('=');
-                String name = equals >= 0 ? parameter.substring(0, equals) : parameter;
-                String value = equals >= 0 ? parameter.substring(equals + 1) : null;
-                parameters.computeIfAbsent(name, ignored -> new ArrayList<>()).add(value);
+        for (String parameter : query.split("&")) {
+            if (parameter.isEmpty()) {
+                continue;
             }
+            int equals = parameter.indexOf('=');
+            String name = decode(equals >= 0 ? parameter.substring(0, equals) : parameter).strip();
+            String value = equals >= 0 ? decode(parameter.substring(equals + 1)) : null;
+            parameters.computeIfAbsent(name, ignored -> new ArrayList<>()).add(value);
         }
 
         return new SpeedyUriComponents(segments, parameters);
+    }
+
+    private static String decode(String encoded) {
+        return URLDecoder.decode(encoded, StandardCharsets.UTF_8);
     }
 
     public List<String> getPathSegments() {
