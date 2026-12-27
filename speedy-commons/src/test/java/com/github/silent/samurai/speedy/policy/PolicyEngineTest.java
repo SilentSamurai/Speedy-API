@@ -160,6 +160,75 @@ class PolicyEngineTest {
         assertTrue(engine.isAuthorized(PermissionType.READ, PolicyTarget.field(employee, salary), null) == PolicyEffect.ALLOW);
     }
 
+    /// A Deny on whole rows hides every field of some rows, so no field is readable on all of them.
+    /// Which rows those are depends on data no query-time check has, so the answer must be Deny.
+    @Test
+    void queryTime_conditionalWholeEntityDenyMakesEveryFieldUnreadable() throws NotFoundException {
+        EntityMetadata employee = employeeMetadata();
+        PolicyTarget name = PolicyTarget.field(employee, employee.getField("name"));
+        SpeedyPolicy readAll = new SpeedyPolicy("read-all", PolicyEffect.ALLOW,
+                Set.of(PermissionType.READ), "Employee.*", List.of());
+
+        for (String selector : List.of("Employee", "Employee.*")) {
+            SpeedyPolicy hideRows = new SpeedyPolicy("hide-rows", PolicyEffect.DENY,
+                    Set.of(PermissionType.READ), selector,
+                    List.of(new QueryCondition(Map.of("ownerId", "secret"))));
+
+            for (PolicyEngine engine : List.of(
+                    engineOf(PolicyEffect.DENY, readAll, hideRows),
+                    engineOf(PolicyEffect.DENY, hideRows, readAll),
+                    engineOf(PolicyEffect.ALLOW, hideRows))) {
+                assertEquals(PolicyEffect.DENY, engine.isAuthorized(PermissionType.READ, name, null), selector);
+                assertEquals(PolicyEffect.DENY, engine.isAuthorized(PermissionType.READ, name), selector);
+                // With a row in hand the condition decides, as before.
+                assertEquals(PolicyEffect.DENY,
+                        engine.isAuthorized(PermissionType.READ, name, rowWithOwner(employee, "secret")), selector);
+                assertEquals(PolicyEffect.ALLOW,
+                        engine.isAuthorized(PermissionType.READ, name, rowWithOwner(employee, "open")), selector);
+            }
+        }
+    }
+
+    /// Field-level READ visibility never depends on a row, so a condition on a field-specific Deny
+    /// leaves it without effect, with or without a row.
+    @Test
+    void queryTime_conditionalFieldDenyStaysWithoutEffect() throws NotFoundException {
+        EntityMetadata employee = employeeMetadata();
+        PolicyTarget name = PolicyTarget.field(employee, employee.getField("name"));
+        PolicyEngine engine = engineOf(PolicyEffect.DENY,
+                new SpeedyPolicy("read-all", PolicyEffect.ALLOW,
+                        Set.of(PermissionType.READ), "Employee.*", List.of()),
+                new SpeedyPolicy("hide-name", PolicyEffect.DENY,
+                        Set.of(PermissionType.READ), "Employee.name",
+                        List.of(new QueryCondition(Map.of("ownerId", "secret")))));
+
+        assertEquals(PolicyEffect.ALLOW, engine.isAuthorized(PermissionType.READ, name, null));
+        assertEquals(PolicyEffect.ALLOW,
+                engine.isAuthorized(PermissionType.READ, name, rowWithOwner(employee, "secret")));
+    }
+
+    /// Writes are decided again once the stored row is loaded, so without a row a conditional Deny
+    /// must not refuse them. The entity gate defers in the same way, for READ too.
+    @Test
+    void queryTime_conditionalWholeEntityDenyOnlyAffectsReadsOfAField() throws NotFoundException {
+        EntityMetadata employee = employeeMetadata();
+        Set<PermissionType> all = Set.of(PermissionType.READ, PermissionType.CREATE, PermissionType.UPDATE,
+                PermissionType.REPLACE, PermissionType.DELETE);
+        PolicyEngine engine = engineOf(PolicyEffect.DENY,
+                new SpeedyPolicy("allow-all", PolicyEffect.ALLOW, all, "Employee.*", List.of()),
+                new SpeedyPolicy("deny-rows", PolicyEffect.DENY, all, "Employee.*",
+                        List.of(new QueryCondition(Map.of("ownerId", "secret")))));
+
+        for (PermissionType action : all) {
+            assertEquals(PolicyEffect.ALLOW, engine.isAuthorized(action, PolicyTarget.entity(employee)), action.name());
+            assertEquals(PolicyEffect.ALLOW,
+                    engine.isAuthorized(action, PolicyTarget.entity(employee), null), action.name());
+            assertEquals(action == PermissionType.READ ? PolicyEffect.DENY : PolicyEffect.ALLOW,
+                    engine.isAuthorized(action, PolicyTarget.field(employee, employee.getField("name")), null),
+                    action.name());
+        }
+    }
+
     @Test
     void unconditionalWholeEntityDeny_blocksTheEntityGate() throws NotFoundException {
         EntityMetadata employee = employeeMetadata();

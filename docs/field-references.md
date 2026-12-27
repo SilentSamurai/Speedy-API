@@ -268,7 +268,7 @@ speedy.query("User")
 - **Field Existence**: Referenced fields must exist in the entity
 - **Type Compatibility**: Fields should be of compatible types for comparison
 - **Error Handling**: A reference to an unknown field is rejected with `404` in a `$query` request and `400` in a GET
-- **Authorization**: The caller must be allowed to read the referenced field unconditionally, just like the field it is
+- **Authorization**: The caller must be allowed to read the referenced field on every row, just like the field it is
   compared with. Otherwise the request is rejected with `400`, because the comparison would reveal the hidden value. See
   [Request-Scoped Authorization](policy-authorization.md#enforcement-behavior)
 

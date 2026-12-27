@@ -5,6 +5,7 @@ import com.github.silent.samurai.speedy.enums.PermissionType;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
+import com.github.silent.samurai.speedy.interfaces.metadata.KeyFieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
@@ -33,10 +34,11 @@ import java.util.Set;
 /// - {@link #isAuthorized}: "is this (action, target, row) tuple allowed?" — two overloads. With a
 ///   row, this is the authoritative per-row/per-field decision (READ omission, CREATE/UPDATE field
 ///   rejection, DELETE). Without one, it answers what can be told before a row exists: for a
-///   field-level target that's "is this field unconditionally readable" (a conditional Allow does
-///   not grant, since there's no row to check its condition against — used to keep such fields out
-///   of filters/sorts); for an entity-level target that's the coarse pre-flight gate "does this
-///   caller have zero access to this entity whatsoever," deliberately asymmetric — an unconditional
+///   field-level READ that's "is this field readable on every row" (a conditional Allow does not
+///   grant, and a conditional whole-entity Deny does deny, since there's no row to check either
+///   condition against — used to keep such fields out of filters/sorts); for an entity-level target
+///   that's the coarse pre-flight gate "does this caller have zero access to this entity
+///   whatsoever," deliberately asymmetric — an unconditional
 ///   whole-entity DENY blocks immediately, but a field-specific DENY does not, since other fields
 ///   may still be readable, while any ALLOW rule at all (even field-specific or conditional) is
 ///   enough to avoid the block and defer to the row-bearing overload once a row exists.
@@ -67,15 +69,31 @@ public class PolicyEngine {
     /// Whether {@code action} is permitted on {@code target} given {@code row}'s current state.
     /// {@code target.field() == null} asks an entity-level question (CREATE/DELETE, or the
     /// READ/UPDATE entity gate's explicit-deny check); a non-null field asks a field-level question
-    /// (READ omission, CREATE/UPDATE field rejection). {@code row == null} skips every conditional
-    /// rule rather than evaluating it — used for query-time filter/sort checks, where a
-    /// conditional Allow does not grant since there is no row to check its condition against
-    /// Filtering/sorting on such a field is rejected rather than risk leaking information about
-    /// rows the caller can't see an explicit DENY always beats an ALLOW; absent too, the
-    /// document's default effect governs. For a READ field-level question, a rule whose only
-    /// matching selector is field-specific never applies if it carries conditions — field
-    /// visibility is unconditional; only a whole-entity rule's condition may gate on row data.
+    /// (READ omission, CREATE/UPDATE field rejection). With {@code row == null} no condition can be
+    /// evaluated, so a conditional rule is skipped, with one exception that keeps query-time
+    /// filter/sort checks closed: for a READ of a field, a conditional whole-entity Deny counts as
+    /// a Deny. It hides the field on some rows, and filtering or sorting on it would leak what those
+    /// rows hold. A conditional Allow is skipped for the same reason: it does not grant the field on
+    /// every row. An explicit DENY always beats an ALLOW; absent both, the document's default effect
+    /// governs. For a READ field-level question, a rule whose only matching selector is
+    /// field-specific never applies if it carries conditions — field visibility is unconditional;
+    /// only a whole-entity rule's condition may gate on row data.
     public PolicyEffect isAuthorized(PermissionType action, PolicyTarget target, SpeedyEntity row) {
+        boolean denyIfHiddenOnSomeRows = action == PermissionType.READ && target.field() != null && row == null;
+        return decide(action, target, row, denyIfHiddenOnSomeRows);
+    }
+
+    /// Whether a query may filter or sort by a primary key field, of the entity it reads or of one
+    /// that entity points to. The response shows the key even of a row whose other fields a
+    /// conditional whole-entity Deny hides, so unlike for other fields such a rule does not stand in
+    /// the way. The key still has to be granted, and not denied outright, like any other field.
+    public PolicyEffect isKeyUsableInQuery(KeyFieldMetadata key) {
+        return decide(PermissionType.READ, PolicyTarget.field(key.getEntityMetadata(), key), null, false);
+    }
+
+    /// @param denyIfHiddenOnSomeRows whether, without a row, a conditional Deny on whole rows denies
+    private PolicyEffect decide(PermissionType action, PolicyTarget target, SpeedyEntity row,
+                                boolean denyIfHiddenOnSomeRows) {
         String entityName = target.entity().getName();
         String fieldName = target.field() == null ? null : target.field().getOutputPropertyName();
 
@@ -100,7 +118,8 @@ public class PolicyEngine {
                 // fields are then governed by unconditional grants/denies only.
                 applies = false;
             } else if (row == null) {
-                applies = false;
+                // For a READ of a field, only whole-entity rules get here.
+                applies = denyIfHiddenOnSomeRows && rule.effect() == PolicyEffect.DENY;
             } else {
                 ConditionContext ctx = new ConditionContext(row, variables, target.entity());
                 applies = rule.conditions().stream().allMatch(c -> c.isSatisfied(ctx));
@@ -124,8 +143,8 @@ public class PolicyEngine {
         return document.defaultEffect();
     }
 
-    /// The no-row overload. For a field-level target this is the query-time "unconditionally
-    /// readable" check, identical to calling the row-bearing overload with {@code row = null}. For
+    /// The no-row overload. For a field-level READ this is the query-time "readable on every row"
+    /// check, identical to calling the row-bearing overload with {@code row = null}. For
     /// an entity-level target this is the pre-flight "zero access at all" gate: an unconditional
     /// whole-entity DENY blocks immediately because it overrides every field grant; otherwise, a
     /// deny-by-default policy is only overcome by having at least one Allow rule for the entity —

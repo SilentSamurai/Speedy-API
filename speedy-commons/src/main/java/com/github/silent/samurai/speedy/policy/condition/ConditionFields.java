@@ -5,8 +5,11 @@ import com.github.silent.samurai.speedy.interfaces.query.BinaryCondition;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
 import com.github.silent.samurai.speedy.interfaces.query.Identifier;
+import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /// The fields whose stored values decide a condition's outcome.
@@ -25,19 +28,29 @@ public final class ConditionFields {
     /// {@code ${variable}} operands read no field. Empty for a {@code null} condition.
     public static Set<FieldMetadata> referencedBy(Condition condition) {
         Set<FieldMetadata> fields = new LinkedHashSet<>();
-        collect(condition, fields);
+        for (QueryField field : pathsIn(condition)) {
+            fields.add(field.getMetadataForParsing());
+        }
         return fields;
     }
 
-    private static void collect(Condition condition, Set<FieldMetadata> out) {
+    /// The same fields as {@link #referencedBy}, each with the association it was reached through, for
+    /// checks that also have to cover the association itself.
+    public static List<QueryField> pathsIn(Condition condition) {
+        List<QueryField> paths = new ArrayList<>();
+        collect(condition, paths);
+        return paths;
+    }
+
+    private static void collect(Condition condition, List<QueryField> out) {
         if (condition instanceof BooleanCondition group) {
             for (Condition sub : group.getConditions()) {
                 collect(sub, out);
             }
         } else if (condition instanceof BinaryCondition comparison) {
-            out.add(comparison.getField().getMetadataForParsing());
+            out.add(comparison.getField());
             if (comparison.getExpression() instanceof Identifier reference) {
-                out.add(reference.field().getMetadataForParsing());
+                out.add(reference.field());
             }
         }
     }
