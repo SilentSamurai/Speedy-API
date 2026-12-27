@@ -11,11 +11,13 @@ on:
             - '**.md'
             - '.github/**'
 
-# Serialize releases: never run two publishes at once (each bumps off Central),
-# and never cancel an in-flight publish.
+# Serialize releases: never run two publishes at once (each takes the number after the last tag),
+# and never cancel an in-flight publish. queue: max keeps every waiting release; by default GitHub keeps only the
+# newest one, and a merge in between would get no version of its own.
 concurrency:
     group: release
     cancel-in-progress: false
+    queue: max
 
 jobs:
     publish:
@@ -40,11 +42,10 @@ jobs:
                     git config --global user.name "github-actions[bot]"
                     git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
-            -   name: Bump patch version
-                run: |
-                    chmod +x ./update-patch-version.sh
-                    # Run the script (now fully automated)
-                    ./update-patch-version.sh
+            # Major and minor come from pom.xml, the patch from the release tags
+            -   id: version
+                name: Bump patch version
+                run: bash ./update-patch-version.sh
 
             -   id: install-secret-key
                 name: Install gpg secret key
@@ -66,13 +67,14 @@ jobs:
                 run: |
                     mvn --no-transfer-progress --batch-mode clean deploy -P=central-portal
 
+            # The next release counts on from this tag, so nothing here may depend on a download
             -   name: Commit and push version changes
+                env:
+                    NEW_VERSION: ${{ steps.version.outputs.version }}
                 run: |
-                    # Get the new version from pom.xml
-                    NEW_VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
-                    # Commit and push changes
-                    git add pom.xml **/pom.xml update-patch-version.sh
-                    git commit -m "Bump version to $NEW_VERSION"
+                    # The first release of a new major or minor has nothing to commit: pom.xml already has its version
+                    git add pom.xml **/pom.xml
+                    git diff --cached --quiet || git commit -m "Bump version to $NEW_VERSION"
                     # Create and push tag
                     git tag -a "v$NEW_VERSION" -m "Release version $NEW_VERSION"
                     # Push tag 

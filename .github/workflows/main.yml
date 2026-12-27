@@ -346,19 +346,7 @@ jobs:
             -   name: Verify Version Bump Script
                 run: |
                     echo "📝 Verifying version bump script..."
-
-                    if [[ ! -f "./update-patch-version.sh" ]]; then
-                        echo "❌ Error: update-patch-version.sh script not found"
-                        exit 1
-                    fi
-
-                    chmod +x ./update-patch-version.sh
-
-                    if ! command -v jq &> /dev/null; then
-                        echo "❌ Error: jq is required but not available"
-                        exit 1
-                    fi
-
+                    bash ./update-patch-version.sh --dry-run
                     echo "✅ Version bump script verified"
 
             -   name: Summary

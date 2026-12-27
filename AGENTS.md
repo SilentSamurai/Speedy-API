@@ -292,6 +292,16 @@ log.info("Entity #{} failed",i, e);
 - **`main.yml`**: PR checks on `main`. Runs `mvn clean install` (H2); if it passes and the PR touches code, runs the
   `speedy-test-app` suite against Postgres and MySQL containers and against HSQLDB and SQLite, then a release dry run
   (credentials, GPG key, Central Portal)
-- **`release.yml`**: runs on every push to `main` that changes more than docs, Markdown, load tests or `.github`. Bumps the
-  patch version from the latest one on Maven Central, signs, publishes, and pushes the tag `v<version>`. The version
-  bump is only on the tag, so the POMs on `main` stay behind the released version
+- **`release.yml`**: runs on every push to `main` that changes more than docs, Markdown, load tests or `.github`. Sets the
+  version with `update-patch-version.sh`, signs, publishes, and pushes the tag `v<version>`
+
+**Release versions.** Never commit a patch bump to `main`. The patch is one more than the highest `v<major>.<minor>.*` tag,
+and the bumped POMs are committed only on the new tag, so the patch in the POMs on `main` is behind the released one on
+purpose. Major and minor come from the root `pom.xml`. To start a new line, change the version in all modules in a pull
+request; the merge releases exactly that version, and later merges count on from it:
+
+```shell
+mvn versions:set -DnewVersion=3.2.0 -DprocessAllModules=true -DgenerateBackupPoms=false
+```
+
+`./update-patch-version.sh --dry-run` prints the version the next merge gets. The PR checks run it too.
