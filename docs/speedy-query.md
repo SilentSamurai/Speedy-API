@@ -44,7 +44,7 @@ List<User> users = speedy.query("User")
 
 | Method                          | Effect                                                    |
 |-----------------------------------|-------------------------------------------------------------|
-| `where(JsonNode... conditions)`  | Sets/merges `$where` conditions                             |
+| `where(JsonNode... conditions)`  | Adds `$where` conditions; a row must match all of them, also those of earlier calls |
 | `select(String... fields)`       | Adds fields to `$select` (projection)                       |
 | `expand(String... relations)`    | Adds relations to `$expand`, dot-notation for multi-level    |
 | `orderByAsc(String field)`       | Adds an ascending `$orderBy` entry                           |
@@ -138,7 +138,8 @@ matches itself.
 characters literally. Check for them before passing on what a user typed.
 
 Put one operator in each `condition(...)`. To apply several to the same field, combine them with `and(...)`:
-`condition("age", and(gte(18), lt(65)))`.
+`condition("age", and(gte(18), lt(65)))`. Passing them as separate conditions,
+`where(condition("age", gte(18)), condition("age", lt(65)))`, has the same effect.
 
 **`$between` / `$isnull` / `$isnotnull` error conditions:**
 
@@ -165,6 +166,18 @@ speedy.query("User")
                         )
                 )
         )
+        .execute();
+```
+
+All conditions passed to `where(...)` must hold together, so an outer `and(...)` is optional. This finds the same users:
+
+```java
+speedy.query("User")
+        .where(condition("active", eq(true)), condition("age", gte(18)))
+        .where(or(
+                condition("role", eq("admin")),
+                condition("role", eq("moderator"))
+        ))
         .execute();
 ```
 

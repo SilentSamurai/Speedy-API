@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
+import com.github.silent.samurai.speedy.client.internal.WhereClause;
 
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -176,19 +177,17 @@ public class SpeedyQuery {
         return this;
     }
 
+    /**
+     * Sets the WHERE conditions of the query. A row must match all of them. Unlike
+     * {@code QueryBuilder.where}, another call replaces the conditions of the earlier one.
+     */
     public SpeedyQuery where(JsonNode... conditionObjs) {
         where.removeAll();
         for (JsonNode conditionObj : conditionObjs) {
             if (conditionObj == null || conditionObj.isEmpty()) {
                 throw new IllegalArgumentException("The 'where' parameter cannot be null or empty.");
             }
-            if (conditionObj.has("$and") || conditionObj.has("$or")) {
-                where.removeAll();
-                conditionObj.fields().forEachRemaining(entry -> where.set(entry.getKey(), entry.getValue()));
-                break;
-            }
-            String firstField = conditionObj.fieldNames().next();
-            where.set(firstField, conditionObj.get(firstField));
+            WhereClause.add(where, conditionObj);
         }
         return this;
     }

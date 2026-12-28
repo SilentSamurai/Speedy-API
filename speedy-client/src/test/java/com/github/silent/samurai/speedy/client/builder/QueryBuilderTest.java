@@ -1,18 +1,23 @@
 package com.github.silent.samurai.speedy.client.builder;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.silent.samurai.speedy.client.SpeedyResult;
 import com.github.silent.samurai.speedy.client.internal.PathBuilder;
 import com.github.silent.samurai.speedy.client.internal.RequestSender;
 import com.github.silent.samurai.speedy.client.internal.ResponseParser;
 import com.github.silent.samurai.speedy.client.transport.SpeedyRawResponse;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
-import static com.github.silent.samurai.speedy.client.SpeedyQuery.condition;
-import static com.github.silent.samurai.speedy.client.SpeedyQuery.eq;
+import static com.github.silent.samurai.speedy.client.SpeedyQuery.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class QueryBuilderTest {
@@ -36,6 +41,73 @@ class QueryBuilderTest {
         assertTrue(capturedBody.get().contains("$from"));
         assertTrue(capturedBody.get().contains("$where"));
         assertTrue(capturedBody.get().contains("active"));
+    }
+
+    static Stream<Arguments> conditionsAndTheirWhere() {
+        return Stream.of(
+                where("plain conditions on different fields",
+                        "{'active':{'$eq':true},'age':{'$gte':18}}",
+                        condition("active", eq(true)), condition("age", gte(18))),
+                where("or alone",
+                        "{'$or':[{'role':{'$eq':'a'}},{'role':{'$eq':'b'}}]}",
+                        or(condition("role", eq("a")), condition("role", eq("b")))),
+                where("and alone",
+                        "{'$and':[{'active':{'$eq':true}},{'age':{'$gte':18}}]}",
+                        and(condition("active", eq(true)), condition("age", gte(18)))),
+                where("plain conditions, then or",
+                        "{'$and':[{'active':{'$eq':true},'age':{'$gte':18}},{'$or':[{'role':{'$eq':'a'}}]}]}",
+                        condition("active", eq(true)), condition("age", gte(18)), or(condition("role", eq("a")))),
+                where("or, then a plain condition",
+                        "{'$and':[{'$or':[{'role':{'$eq':'a'}}]},{'active':{'$eq':true}}]}",
+                        or(condition("role", eq("a"))), condition("active", eq(true))),
+                where("two or groups",
+                        "{'$and':[{'$or':[{'role':{'$eq':'a'}}]},{'$or':[{'age':{'$gte':18}}]}]}",
+                        or(condition("role", eq("a"))), or(condition("age", gte(18)))),
+                where("two conditions on one field",
+                        "{'$and':[{'age':{'$gte':18}},{'age':{'$lt':65}}]}",
+                        condition("age", gte(18)), condition("age", lt(65))),
+                where("and groups are extended, not nested",
+                        "{'$and':[{'active':{'$eq':true}},{'age':{'$gte':18}},{'age':{'$lt':65}},{'role':{'$eq':'a'}}]}",
+                        condition("active", eq(true)), and(condition("age", gte(18)), condition("age", lt(65))),
+                        condition("role", eq("a"))));
+    }
+
+    private static Arguments where(String name, String expected, JsonNode... conditions) {
+        return Arguments.of(Named.of(name, conditions), expected.replace('\'', '"'));
+    }
+
+    @ParameterizedTest
+    @MethodSource("conditionsAndTheirWhere")
+    void whereShouldKeepEveryCondition(JsonNode[] conditions, String expected) throws Exception {
+        QueryBuilder builder = new QueryBuilder("User", paths, null, mapper, parser);
+
+        builder.where(conditions);
+
+        assertEquals(mapper.readTree("{\"$from\":\"User\",\"$where\":" + expected + "}"), builder.build());
+    }
+
+    @ParameterizedTest
+    @MethodSource("conditionsAndTheirWhere")
+    void whereShouldAddToTheConditionsOfEarlierCalls(JsonNode[] conditions, String expected) throws Exception {
+        QueryBuilder builder = new QueryBuilder("User", paths, null, mapper, parser);
+
+        for (JsonNode condition : conditions) {
+            builder.where(condition);
+        }
+
+        assertEquals(mapper.readTree("{\"$from\":\"User\",\"$where\":" + expected + "}"), builder.build());
+    }
+
+    /// Applications keep conditions in constants and use them in many queries.
+    @Test
+    void whereShouldNotChangeTheConditionsItIsGiven() {
+        JsonNode shared = and(condition("active", eq(true)));
+        JsonNode before = shared.deepCopy();
+
+        new QueryBuilder("User", paths, null, mapper, parser)
+                .where(shared).where(condition("age", gte(18))).where(condition("age", lt(65)));
+
+        assertEquals(before, shared);
     }
 
     @Test
