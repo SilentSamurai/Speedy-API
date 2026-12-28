@@ -16783,7 +16783,8 @@
             "type": "string"
           },
           "difficulty": {
-            "type": "string"
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -18231,7 +18232,8 @@
             "type": "string"
           },
           "difficulty": {
-            "type": "string"
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -19302,7 +19304,8 @@
             "type": "string"
           },
           "difficulty": {
-            "type": "string"
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

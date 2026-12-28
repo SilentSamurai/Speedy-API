@@ -112,6 +112,19 @@ class OpenApiSchemaContractTest {
         }
     }
 
+    /// Written out, because the test above takes its expectations from the generator and so repeats
+    /// its mistakes.
+    @Test
+    void enumsAreDescribedAsClientsSendAndReceiveThem() throws Exception {
+        JsonNode number = MAPPER.readTree("{\"type\":\"integer\",\"format\":\"int64\"}");
+        JsonNode text = MAPPER.readTree("{\"type\":\"string\"}");
+        for (String schemaName : List.of("Task", "CreateTaskRequest", "UpdateTaskRequest")) {
+            JsonNode properties = schemas.path(schemaName).path("properties");
+            assertThat(properties.path("difficulty")).as("number enum in %s", schemaName).isEqualTo(number);
+            assertThat(properties.path("priority")).as("text enum in %s", schemaName).isEqualTo(text);
+        }
+    }
+
     @Test
     void everyRefResolvesToADefinedSchema() {
         Set<String> definedSchemas = new HashSet<>();
