@@ -1,6 +1,7 @@
 package com.github.silent.samurai.speedy.jooq.impl.query;
 
 import com.github.silent.samurai.speedy.enums.ConditionOperator;
+import com.github.silent.samurai.speedy.enums.EnumMode;
 import com.github.silent.samurai.speedy.exceptions.BadRequestException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
@@ -10,6 +11,8 @@ import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.*;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
 import com.github.silent.samurai.speedy.jooq.impl.conversion.TypeConverter;
+import com.github.silent.samurai.speedy.models.DynamicEnum;
+import com.github.silent.samurai.speedy.models.SpeedyInt;
 import org.jooq.*;
 import org.jooq.Record;
 import org.jooq.impl.DSL;
@@ -268,6 +271,54 @@ class JooqConditions {
         return path.between(DSL.value(low), DSL.value(high));
     }
 
+    private static boolean comparesOrder(ConditionOperator operator) {
+        return switch (operator) {
+            case LT, GT, LTE, GTE, BETWEEN -> true;
+            default -> false;
+        };
+    }
+
+    /// Whether clients see the position of an enum and the column holds something else.
+    private static boolean isOrderedOtherwise(FieldMetadata fieldMetadata) {
+        return TypeConverter.isTranslatedEnum(fieldMetadata)
+                && fieldMetadata.getOperationalEnumMode() == EnumMode.ORDINAL;
+    }
+
+    /// Below and above follow the order of the enum, which is the one clients see. A column that holds
+    /// names or codes of the application has another order, so it is compared with a list of all values
+    /// that are in the range.
+    private org.jooq.Condition enumOrderPredicate(BinaryCondition bCondition) throws SpeedyHttpException {
+        FieldMetadata enumField = conversionField(bCondition.getField());
+        if (!(bCondition.getExpression() instanceof Literal literal)) {
+            throw new BadRequestException("'" + enumField.getOutputPropertyName()
+                    + "' can be below or above a value, but not another field");
+        }
+        List<SpeedyValue> limits = literal.value().isCollection()
+                ? List.copyOf(literal.value().asCollection()) : List.of(literal.value());
+        List<Param<Object>> inRange = new ArrayList<>();
+        for (DynamicEnum.Variant variant : enumField.getDynamicEnum().values()) {
+            if (isInRange(variant.code(), bCondition.getOperator(), limits)) {
+                inRange.add(DSL.value(converter.toColumnType(new SpeedyInt((long) variant.code()), enumField)));
+            }
+        }
+        return getPath(bCondition.getField()).in(inRange);
+    }
+
+    private static boolean isInRange(long code, ConditionOperator operator, List<SpeedyValue> limits) {
+        if (limits.stream().anyMatch(SpeedyValue::isNull)) {
+            return false;
+        }
+        long limit = limits.get(0).asInt();
+        return switch (operator) {
+            case LT -> code < limit;
+            case GT -> code > limit;
+            case LTE -> code <= limit;
+            case GTE -> code >= limit;
+            case BETWEEN -> code >= limit && code <= limits.get(1).asInt();
+            default -> throw new IllegalArgumentException("Not an order: " + operator);
+        };
+    }
+
     /**
      * Translates an {@code $isnull} condition to a JOOQ {@code Field.isNull()} predicate. A
      * multi-column foreign key is null only when every one of its columns is.
@@ -300,6 +351,9 @@ class JooqConditions {
 
         BinaryCondition bCondition = (BinaryCondition) condition;
         rejectScalarComparisonOnCompositeForeignKey(bCondition);
+        if (comparesOrder(operator) && isOrderedOtherwise(conversionField(bCondition.getField()))) {
+            return enumOrderPredicate(bCondition);
+        }
 
         return switch (condition.getOperator()) {
             case EQ:

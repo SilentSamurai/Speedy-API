@@ -47,12 +47,29 @@ public final class ConditionEvaluator {
         if (!row.has(field.getFieldMetadata())) {
             return ConditionResult.NOT_MET;
         }
-        return ConditionResult.of(isMet(c.getOperator(), valueIn(row, field), resolveExpression(expr, ctx)));
+        SpeedyValue value = valueIn(row, field);
+        SpeedyValue rhs = resolveExpression(expr, ctx);
+        if (!(expr instanceof Identifier)) {
+            rhs = ComparedValue.of(rhs, ComparedValue.typeOf(field), c.getOperator());
+        }
+        if (comparesOrder(c.getOperator()) && !haveOrder(value, rhs)) {
+            return ConditionResult.UNDECIDED;
+        }
+        return ConditionResult.of(isMet(c.getOperator(), value, rhs));
+    }
+
+    /// A number is neither below nor above a text. As texts, 1000000 would be less than 2000.
+    private static boolean haveOrder(SpeedyValue value, SpeedyValue rhs) {
+        if (isEmpty(value) || isEmpty(rhs)) {
+            return true; // An answer of its own, see isMet.
+        }
+        Collection<SpeedyValue> others = rhs.isCollection() ? rhs.asCollection() : List.of(rhs);
+        return others.stream().allMatch(other -> isEmpty(other) || other.isNumber() == value.isNumber());
     }
 
     private static boolean isMet(ConditionOperator op, SpeedyValue fieldValue, SpeedyValue rhs) {
-        if (comparesOrder(op) && (isEmpty(fieldValue) || isEmpty(rhs))) {
-            // An empty value is neither below nor above another one.
+        if ((comparesOrder(op) || op == ConditionOperator.PATTERN_MATCHING) && (isEmpty(fieldValue) || isEmpty(rhs))) {
+            // An empty value is neither below nor above another one, and has no text.
             return false;
         }
         return switch (op) {
@@ -78,7 +95,7 @@ public final class ConditionEvaluator {
 
     private static boolean comparesOrder(ConditionOperator op) {
         return switch (op) {
-            case GT, LT, GTE, LTE, BETWEEN, PATTERN_MATCHING -> true;
+            case GT, LT, GTE, LTE, BETWEEN -> true;
             default -> false;
         };
     }
@@ -146,6 +163,9 @@ public final class ConditionEvaluator {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static int compare(SpeedyValue a, SpeedyValue b) {
+        if (a.isNumber() && b.isNumber()) {
+            return PolicyValueEquals.compareNumbers(a, b);
+        }
         Comparable left = toComparable(a);
         Comparable right = toComparable(b);
         if (left == null || right == null) {
@@ -166,7 +186,7 @@ public final class ConditionEvaluator {
             case DATE -> v.asDate();
             case DATE_TIME -> v.asDateTime();
             case TIME -> v.asTime();
-            case ZONED_DATE_TIME -> v.asZonedDateTime();
+            case ZONED_DATE_TIME -> v.asZonedDateTime().toInstant();
             case BOOL -> v.asBoolean();
             default -> null;
         };

@@ -345,8 +345,8 @@ Speedy stores an enum the way JPA does, so your application and Speedy can read 
 If your column holds names, say so with `@Enumerated(EnumType.STRING)`. Without it, JPA and Speedy both expect numbers
 there.
 
-Sorting and comparisons such as `$gt` work on what the column holds. For a converter that returns letters, that is the
-alphabet, not the order of the enum.
+Comparisons such as `$gt` follow the position. Sorting works on what the column holds: for a converter that returns
+letters, that is the alphabet, not the order of the enum.
 
 ### Jpa Entity
 

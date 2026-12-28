@@ -174,10 +174,21 @@ example, `"principal.id"` for `${principal.id}`. Resolve them only from trusted 
 A variable takes the place of one value. It cannot stand inside a list, as in
 `Map.of("$in", List.of("${team.a}", "${team.b}"))`; use `$or` with one comparison per variable instead.
 
+### Values of another type
+
+A value does not need to have the type of the field. Speedy converts it, whether it stands in the rule or comes from a
+variable, so `principal.id` works for an `ownerId` that is a number, and `Map.of("$lt", 2000)` for a decimal `amount`.
+Dates and times can be texts in ISO format.
+
+A field can be compared with a value it cannot hold, such as a number with `"nobody"`. No row is equal to it, and each
+row differs from it. `"05"` is not the number `5` either. A number is neither below nor above a text, so such a condition
+is one [without an answer](#conditions-without-an-answer).
+
 ### Conditions without an answer
 
 Some conditions cannot be decided: one that names a field the entity does not have or is not valid for another reason,
-and one that uses a variable that is not set for this caller or puts a variable in a list. Such a rule fails closed:
+one that uses a variable that is not set for this caller or puts a variable in a list, and one that asks whether a number
+is below or above a text. Such a rule fails closed:
 
 - An `ALLOW` with it grants nothing. For `READ`, it finds no rows.
 - A `DENY` with it applies to every row, and Speedy logs a warning with the name of the rule.

@@ -80,7 +80,7 @@ public class TypeConverter {
     }
 
     /// Whether the column holds something else than what clients see.
-    private static boolean isTranslatedEnum(FieldMetadata fieldMetadata) {
+    public static boolean isTranslatedEnum(FieldMetadata fieldMetadata) {
         return fieldMetadata.isEnum() && (enumStorage(fieldMetadata).isPresent()
                 || fieldMetadata.getStoredEnumMode() != fieldMetadata.getOperationalEnumMode());
     }
