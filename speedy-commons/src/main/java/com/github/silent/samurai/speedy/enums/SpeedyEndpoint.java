@@ -2,6 +2,7 @@ package com.github.silent.samurai.speedy.enums;
 
 public enum SpeedyEndpoint {
     QUERY("$query"),
+    AGGREGATE("$aggregate"),
     CREATE("$create"),
     UPDATE("$update"),
     DELETE("$delete"),

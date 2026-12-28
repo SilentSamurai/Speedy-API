@@ -29,10 +29,7 @@ public class SpeedyQueryImpl implements SpeedyQuery {
     protected final ConditionFactory conditionFactory;
     private final EntityMetadata from;
     private SpeedyRequestType type;
-    private List<Aggregation> aggregation;
     private BooleanCondition where = new BooleanConditionImpl(ConditionOperator.AND);
-    private List<String> groupBy;
-    private BooleanCondition having;
     private List<OrderBy> orderByList = new LinkedList<>();
     private PageInfoImpl pageInfo = new PageInfoImpl();
     private Set<String> expand = new LinkedHashSet<>();

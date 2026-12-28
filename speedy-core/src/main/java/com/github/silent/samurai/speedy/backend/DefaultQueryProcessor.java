@@ -17,6 +17,8 @@ import com.github.silent.samurai.speedy.interfaces.query.QueryResult;
 import com.github.silent.samurai.speedy.interfaces.query.SpeedyQuery;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.SpeedyEntityKey;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateQuery;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateResult;
 import com.github.silent.samurai.speedy.utils.SpeedyEntityUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,6 +71,15 @@ public class DefaultQueryProcessor implements QueryProcessor {
             BigInteger totalCount = backend.count(speedyQuery);
             List<SpeedyEntity> list = mapRows(backend.select(speedyQuery), speedyQuery);
             return new QueryResult(list, totalCount);
+        } catch (Exception e) {
+            throw wrap("Invalid Request", e);
+        }
+    }
+
+    @Override
+    public AggregateResult aggregate(AggregateQuery query) throws SpeedyHttpException {
+        try {
+            return backend.aggregate(query);
         } catch (Exception e) {
             throw wrap("Invalid Request", e);
         }

@@ -1,5 +1,7 @@
 package com.github.silent.samurai.speedy.docs;
 
+import com.github.silent.samurai.speedy.enums.AggregateFunction;
+import com.github.silent.samurai.speedy.enums.DateUnit;
 import com.github.silent.samurai.speedy.enums.ValueType;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
@@ -17,6 +19,7 @@ import java.text.MessageFormat;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 public class OASGenerator {
 
@@ -28,6 +31,11 @@ public class OASGenerator {
     public static final String CREATE_REQUEST_NAME = "Create{0}Request";
     public static final String UPDATE_REQUEST_NAME = "Update{0}Request";
     public static final String GET_REQUEST_NAME = "Get{0}Request";
+    public static final String AGGREGATE_REQUEST_NAME = "AggregateRequest";
+    public static final String AGGREGATE_GROUP_BY_NAME = "AggregateGroupBy";
+    public static final String AGGREGATE_VALUE_NAME = "AggregateValue";
+    public static final String AGGREGATE_ROW_NAME = "{0}AggregateRow";
+    public static final String SORT_DIRECTION_NAME = "SortDirection";
     public static final String QUERY_REQUEST_NAME = "QueryRequest";
     public static final String QUERY_REQUEST_WHERE_NAME = "QueryRequestWhere";
 
@@ -139,12 +147,73 @@ public class OASGenerator {
     }
 
     public static ApiResponse getJsonResponse(String name, Schema schema) {
+        return getJsonDocument(name, wrapInPayload(schema));
+    }
+
+    private static ApiResponse getJsonDocument(String name, Schema schema) {
         return new ApiResponse()
                 .content(new Content()
                         .addMediaType(APPLICATION_JSON_UTF8_VALUE, new MediaType()
-                                .schema(wrapInPayload(schema).name(name).title(name))
+                                .schema(schema.name(name).title(name))
                         )
                 );
+    }
+
+    /// The request of every {@code $aggregate} endpoint. Without the {@code $} in front of the clauses,
+    /// which the server accepts too, so that generated clients get plain property names.
+    public static Map<String, Schema> aggregateRequestSchemas() {
+        Map<String, Schema> schemas = new LinkedHashMap<>();
+        schemas.put(AGGREGATE_GROUP_BY_NAME, new Schema<>().type("object")
+                .addProperty("field", basicSchema(ValueType.TEXT)
+                        .description("Field to group by. May belong to a linked entity, as in category.name."))
+                .addProperty("unit", names(Arrays.stream(DateUnit.values()).map(DateUnit::wireName))
+                        .description("For a date: the period to group by."))
+                .required(List.of("field")));
+        schemas.put(AGGREGATE_VALUE_NAME, new Schema<>().type("object")
+                .addProperty("function", names(Arrays.stream(AggregateFunction.values()).map(AggregateFunction::wireName)))
+                .addProperty("field", basicSchema(ValueType.TEXT)
+                        .description("Field to calculate with. Only count works without one."))
+                .required(List.of("function")));
+        schemas.put(SORT_DIRECTION_NAME, names(Stream.of("asc", "desc")));
+        schemas.put(AGGREGATE_REQUEST_NAME, new Schema<>().type("object")
+                .addProperty("where", new Schema<>().type("object").additionalProperties(true)
+                        .description("Which rows to look at, as in $query."))
+                .addProperty("groupBy", wrapInArray(getSchemaRef(AGGREGATE_GROUP_BY_NAME)))
+                .addProperty("aggregate", new Schema<>().type("object")
+                        .additionalProperties(getSchemaRef(AGGREGATE_VALUE_NAME))
+                        .description("The numbers to calculate, each under a name of your choice."))
+                .addProperty("having", new Schema<>().type("object").additionalProperties(true)
+                        .description("Which groups to return, by the names in aggregate."))
+                .addProperty("orderBy", new Schema<>().type("object")
+                        .additionalProperties(getSchemaRef(SORT_DIRECTION_NAME))
+                        .description("Sort by fields in groupBy or names in aggregate."))
+                .addProperty("page", new Schema<>().type("object")
+                        .addProperty("index", new Schema<>().type("integer").format("int32"))
+                        .addProperty("size", new Schema<>().type("integer").format("int32")))
+                .required(List.of("aggregate")));
+        return schemas;
+    }
+
+    private static Schema names(Stream<String> values) {
+        Schema<Object> schema = new Schema<>().type("string");
+        values.forEach(schema::addEnumItemObject);
+        return schema;
+    }
+
+    /// One group. {@code group} has the type of the entity, of which only the fields are set that were
+    /// grouped by.
+    public static Schema aggregateRowSchema(EntityMetadata entityMetadata) {
+        return new Schema<>().type("object")
+                .addProperty("group", getSchemaRef(getSchemaName(ENTITY_NAME, entityMetadata)))
+                // No format: generators then use a type that keeps all digits.
+                .addProperty("totals", new Schema<>().type("object").additionalProperties(new Schema<>().type("number")));
+    }
+
+    public static ApiResponse aggregateResponse(EntityMetadata entityMetadata) {
+        return getJsonDocument(getSchemaName("{0}AggregateResponse", entityMetadata),
+                wrapInPayload(wrapInArray(getSchemaRef(getSchemaName(AGGREGATE_ROW_NAME, entityMetadata))))
+                        .addProperty("totalCount", basicSchema(ValueType.INT))
+                        .addProperty("totalPages", basicSchema(ValueType.INT)));
     }
 
 

@@ -1,5 +1,6 @@
 package com.github.silent.samurai.speedy.interfaces.response;
 
+import com.github.silent.samurai.speedy.exceptions.NotImplementedException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.models.*;
 import jakarta.servlet.http.HttpServletResponse;
@@ -11,6 +12,11 @@ public interface IResponseSerializerV2 {
     void writeEntityList(SpeedyEntityResponse response, HttpServletResponse httpResponse) throws SpeedyHttpException;
 
     void writeCount(SpeedyCountResponse response, HttpServletResponse httpResponse) throws SpeedyHttpException;
+
+    /// Writes the groups an {@code $aggregate} request calculated.
+    default void writeAggregate(SpeedyAggregateResponse response, HttpServletResponse httpResponse) throws SpeedyHttpException {
+        throw new NotImplementedException("$aggregate is not supported for " + getContentType());
+    }
 
     /// Writes a server-level error document (status + message). Not tied to any entity.
     void writeError(SpeedyErrorResponse response, HttpServletResponse httpResponse) throws SpeedyHttpException;
@@ -25,6 +31,9 @@ public interface IResponseSerializerV2 {
                 break;
             case COUNT:
                 writeCount((SpeedyCountResponse) response, httpResponse);
+                break;
+            case AGGREGATE:
+                writeAggregate((SpeedyAggregateResponse) response, httpResponse);
                 break;
             case ERROR:
                 writeError((SpeedyErrorResponse) response, httpResponse);

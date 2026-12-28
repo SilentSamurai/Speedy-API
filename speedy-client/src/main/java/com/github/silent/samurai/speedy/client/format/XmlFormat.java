@@ -119,6 +119,25 @@ public final class XmlFormat implements SpeedyFormat {
 
     @Override
     public JsonNode read(String body) {
+        return unwrapArrays(readTree(body));
+    }
+
+    /**
+     * Only the payload is an array here. {@link #unwrapArrays} would take a group that consists of one
+     * linked entity ({@code <group><category><name>…}) for one, too.
+     */
+    @Override
+    public JsonNode readAggregates(String body) {
+        JsonNode root = readTree(body);
+        if (root.isObject()) {
+            JsonNode groups = root.path("payload").path(ENTITY_ITEM);
+            ((ObjectNode) root).set("payload", groups.isMissingNode()
+                    ? JsonNodeFactory.instance.arrayNode() : wrapInArray(groups));
+        }
+        return root;
+    }
+
+    private JsonNode readTree(String body) {
         try {
             XMLStreamReader r = INPUT_FACTORY.createXMLStreamReader(new StringReader(body));
             JsonNode root = null;
@@ -132,7 +151,7 @@ public final class XmlFormat implements SpeedyFormat {
             if (root == null) {
                 throw new SpeedyDeserializationException("Empty XML response");
             }
-            return unwrapArrays(root);
+            return root;
         } catch (XMLStreamException e) {
             throw new SpeedyDeserializationException("Failed to parse XML response: " + e.getMessage(), e);
         }

@@ -12,6 +12,9 @@ public enum SpeedyRequestType {
     /// POST /{Entity}/$query — advanced query with JSON body.
     QUERY,
 
+    /// POST /{Entity}/$aggregate — numbers calculated over groups of rows.
+    AGGREGATE,
+
     /// POST /{Entity}/$create — bulk create from JSON array.
     CREATE,
 

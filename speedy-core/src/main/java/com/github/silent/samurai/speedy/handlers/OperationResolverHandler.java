@@ -11,7 +11,7 @@ import com.github.silent.samurai.speedy.parser.SpeedyUriContext;
 /// Determines the request operation type from HTTP method and URI action suffix.
 ///
 /// Reads the action suffix (resolved by SpeedyUriContext) and HTTP method to
-/// classify the request as GET_LIST, QUERY, CREATE, UPDATE, REPLACE, or DELETE. Sets
+/// classify the request as GET_LIST, QUERY, AGGREGATE, CREATE, UPDATE, REPLACE, or DELETE. Sets
 /// SpeedyRequestType on the context for consumption by SpeedyFactory's
 /// dispatch switch.
 ///
@@ -36,6 +36,8 @@ public class OperationResolverHandler implements com.github.silent.samurai.speed
         } else if (method == SpeedyHttpMethod.POST) {
             if (SpeedyEndpoint.QUERY == endpoint) {
                 requestType = SpeedyRequestType.QUERY;
+            } else if (SpeedyEndpoint.AGGREGATE == endpoint) {
+                requestType = SpeedyRequestType.AGGREGATE;
             } else if (SpeedyEndpoint.CREATE == endpoint) {
                 requestType = SpeedyRequestType.CREATE;
             } else {

@@ -9,6 +9,7 @@ import com.github.silent.samurai.speedy.interfaces.request.StructureReader;
 import com.github.silent.samurai.speedy.models.*;
 import jakarta.servlet.http.HttpServletResponse;
 
+import java.math.BigDecimal;
 import java.util.Map;
 
 /// Format-specific streaming sink for response serialization.
@@ -77,6 +78,16 @@ public interface SpeedyResponseWriter {
     /// that can render primitives directly override this to avoid the allocation.
     default void writeInt(long value) throws SpeedyHttpException {
         writeSpeedyInt(new SpeedyInt(value));
+    }
+
+    /// Writes an exact number that belongs to no field, such as a sum. The default loses digits a
+    /// {@link SpeedyDouble} cannot hold; formats override it.
+    default void writeDecimal(BigDecimal value) throws SpeedyHttpException {
+        if (value == null) {
+            writeNull();
+        } else {
+            writeSpeedyDouble(new SpeedyDouble(value.doubleValue()));
+        }
     }
 
     /// Writes a raw {@link String} for framework/envelope fields. A null value is

@@ -16,6 +16,8 @@ import com.github.silent.samurai.speedy.jooq.impl.Dialects;
 import com.github.silent.samurai.speedy.models.SpeedyCollection;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.SpeedyEntityKey;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateQuery;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateResult;
 import org.jooq.BatchBindStep;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
@@ -84,6 +86,11 @@ public class JooqBackend implements SpeedyBackend {
     public BigInteger count(SpeedyQuery query) throws SpeedyHttpException {
         JooqQueryBuilder qb = new JooqQueryBuilder(query, dsl(), converter);
         return qb.executeCountQuery();
+    }
+
+    @Override
+    public AggregateResult aggregate(AggregateQuery query) throws SpeedyHttpException {
+        return new JooqAggregateBuilder(query, dsl(), converter).execute();
     }
 
     @Override

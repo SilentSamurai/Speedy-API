@@ -3,6 +3,7 @@ package com.github.silent.samurai.speedy.client.internal;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.silent.samurai.speedy.client.SpeedyAggregateResult;
 import com.github.silent.samurai.speedy.client.SpeedyResult;
 import com.github.silent.samurai.speedy.client.exception.*;
 import com.github.silent.samurai.speedy.client.format.JsonFormat;
@@ -54,6 +55,25 @@ public class ResponseParser {
         long totalCount = root.has("totalCount") ? root.get("totalCount").asLong(0) : 0;
         int totalPages = root.has("totalPages") ? root.get("totalPages").asInt(0) : 0;
         return new SpeedyResult(payload, pageIndex, pageSize, totalCount, totalPages, mapper);
+    }
+
+    /**
+     * Parses the groups of an {@code $aggregate} request.
+     * Expects {@code {"payload": [{"group": {...}, "totals": {...}}], "pageIndex": N, "totalCount": T, "totalPages": P}}.
+     *
+     * @param response the raw HTTP response
+     * @throws SpeedyException if the response status is not 2xx or the body is malformed
+     */
+    public SpeedyAggregateResult parseAggregateResponse(SpeedyRawResponse response) {
+        if (!response.is2xx()) {
+            throw parseError(response);
+        }
+        String body = response.body();
+        JsonNode root = body == null || body.isEmpty() ? mapper.createObjectNode() : format.readAggregates(body);
+        JsonNode payload = root.path("payload");
+        return new SpeedyAggregateResult(payload.isArray() ? payload : mapper.createArrayNode(),
+                root.path("pageIndex").asInt(0), root.path("totalCount").asLong(0),
+                root.path("totalPages").asInt(0), mapper);
     }
 
     /**

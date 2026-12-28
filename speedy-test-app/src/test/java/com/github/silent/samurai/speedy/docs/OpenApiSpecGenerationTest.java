@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -129,6 +130,36 @@ class OpenApiSpecGenerationTest {
                 .andExpect(jsonPath(schema + ".properties.payload.items['$ref']").value("#/components/schemas/Category"))
                 .andExpect(jsonPath(schema + ".properties.pageSize.type").value("integer"))
                 .andExpect(jsonPath(schema + ".properties.pageIndex.type").value("integer"));
+    }
+
+    /// One request type for all entities, and a row whose group is the entity itself.
+    @Test
+    void describesAggregates() throws Exception {
+        String operation = "$.paths['/speedy/v1/Category/$aggregate'].post";
+        String schemas = "$.components.schemas";
+        String response = operation + ".responses['200'].content['" + JSON + "'].schema";
+        whenGetApiDocs()
+                .andExpect(jsonPath(operation + ".operationId").value("AggregateCategory"))
+                .andExpect(jsonPath(operation + ".requestBody.content['" + JSON + "'].schema['$ref']")
+                        .value("#/components/schemas/AggregateRequest"))
+                .andExpect(jsonPath("$.paths['/speedy/v1/VirtualEntity/$aggregate'].post").exists())
+                .andExpect(jsonPath(schemas + ".AggregateRequest.properties.groupBy.items['$ref']")
+                        .value("#/components/schemas/AggregateGroupBy"))
+                .andExpect(jsonPath(schemas + ".AggregateRequest.properties.aggregate.additionalProperties['$ref']")
+                        .value("#/components/schemas/AggregateValue"))
+                .andExpect(jsonPath(schemas + ".AggregateGroupBy.properties.unit.enum")
+                        .value(contains("hour", "day", "week", "month", "quarter", "year")))
+                .andExpect(jsonPath(schemas + ".AggregateValue.properties.function.enum")
+                        .value(contains("count", "countDistinct", "sum", "avg", "min", "max")))
+                .andExpect(jsonPath(response + ".title").value("CategoryAggregateResponse"))
+                .andExpect(jsonPath(response + ".properties.payload.items['$ref']")
+                        .value("#/components/schemas/CategoryAggregateRow"))
+                .andExpect(jsonPath(response + ".properties.totalCount.type").value("integer"))
+                .andExpect(jsonPath(schemas + ".CategoryAggregateRow.properties.group['$ref']")
+                        .value("#/components/schemas/Category"))
+                // Without a format, so that generators choose a type that keeps all digits.
+                .andExpect(jsonPath(schemas + ".CategoryAggregateRow.properties.totals.additionalProperties.type").value("number"))
+                .andExpect(jsonPath(schemas + ".CategoryAggregateRow.properties.totals.additionalProperties.format").doesNotExist());
     }
 
     @Test

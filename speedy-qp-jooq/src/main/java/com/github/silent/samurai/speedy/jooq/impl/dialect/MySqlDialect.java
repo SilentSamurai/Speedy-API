@@ -1,6 +1,8 @@
 package com.github.silent.samurai.speedy.jooq.impl.dialect;
 
 import com.github.silent.samurai.speedy.enums.ColumnType;
+import com.github.silent.samurai.speedy.enums.DateUnit;
+import org.jooq.Field;
 
 import java.util.Map;
 
@@ -22,6 +24,19 @@ public final class MySqlDialect extends DefaultDialect {
     @Override
     public boolean supportsReturning() {
         return false;
+    }
+
+    @Override
+    public Field<Object> truncate(Field<Object> column, ColumnType columnType, DateUnit unit) {
+        String start = switch (unit) {
+            case HOUR -> "date_format({0}, '%Y-%m-%d %H:00:00')";
+            case DAY -> "date({0})";
+            case WEEK -> "date_sub(date({0}), interval weekday({0}) day)";
+            case MONTH -> "date_format({0}, '%Y-%m-01')";
+            case QUARTER -> "date_add(makedate(year({0}), 1), interval quarter({0}) - 1 quarter)";
+            case YEAR -> "makedate(year({0}), 1)";
+        };
+        return typed("cast(" + start + " as " + (columnType == ColumnType.DATE ? "date" : "datetime") + ")", columnType, column);
     }
 
     /// MySQL/MariaDB report a missing required column (no default) and a wrong-typed value under the

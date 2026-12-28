@@ -112,6 +112,13 @@ public class Speedy {
     }
 
     /**
+     * Creates a builder for numbers calculated over groups of rows of the given entity.
+     */
+    public AggregateBuilder aggregate(String entity) {
+        return new AggregateBuilder(entity, paths, this::send, mapper, parser, format);
+    }
+
+    /**
      * Creates a bulk-create builder for the given entity.
      */
     public BulkCreateBuilder createMany(String entity) {

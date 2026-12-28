@@ -1,6 +1,7 @@
 package com.github.silent.samurai.speedy.client.format;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import com.github.silent.samurai.speedy.client.exception.SpeedyDeserializationException;
@@ -41,6 +42,15 @@ public final class YamlFormat implements SpeedyFormat {
     public JsonNode read(String body) {
         try {
             return yamlMapper.readTree(body);
+        } catch (JsonProcessingException e) {
+            throw new SpeedyDeserializationException("Failed to parse YAML response: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public JsonNode readAggregates(String body) {
+        try {
+            return yamlMapper.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(body);
         } catch (JsonProcessingException e) {
             throw new SpeedyDeserializationException("Failed to parse YAML response: " + e.getMessage(), e);
         }

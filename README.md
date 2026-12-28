@@ -137,6 +137,7 @@ All endpoints live under `/speedy/v1`.
 | `GET`         | `/{Entity}`               | List entities, filtered/paged/ordered/expanded via URL query params          |
 | `GET`         | `/$metadata`              | Returns the full metamodel as JSON                                           |
 | `POST`        | `/{Entity}/$query`        | Advanced query with a JSON body                                             |
+| `POST`        | `/{Entity}/$aggregate`    | Counts, sums and averages per group ([docs](docs/aggregate-operation.md))   |
 | `POST`        | `/{Entity}/$create`       | Bulk create from a JSON array                                               |
 | `PATCH`       | `/{Entity}/$update`       | Partial update by primary key: omitted fields keep their value               |
 | `PUT`         | `/{Entity}/$update`       | Full replace by primary key: omitted nullable fields are reset to null       |

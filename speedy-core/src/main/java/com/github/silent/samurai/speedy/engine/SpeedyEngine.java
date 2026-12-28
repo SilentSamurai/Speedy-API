@@ -84,6 +84,8 @@ public interface SpeedyEngine {
 
     SpeedyBody parseQueryBody(SpeedyContext ctx) throws SpeedyHttpException;
 
+    SpeedyBody parseAggregateBody(SpeedyContext ctx) throws SpeedyHttpException;
+
     SpeedyBody parseCreateBody(SpeedyContext ctx) throws SpeedyHttpException;
 
     SpeedyBody parseUpdateBody(SpeedyContext ctx) throws SpeedyHttpException;
@@ -97,6 +99,8 @@ public interface SpeedyEngine {
     SpeedyResponse get(SpeedyContext ctx) throws SpeedyHttpException;
 
     SpeedyResponse query(SpeedyContext ctx) throws SpeedyHttpException;
+
+    SpeedyResponse aggregate(SpeedyContext ctx) throws SpeedyHttpException;
 
     SpeedyResponse create(SpeedyContext ctx) throws SpeedyHttpException;
 

@@ -14,10 +14,6 @@ public interface SpeedyQuery extends SpeedyBody {
 
     BooleanCondition getWhere();
 
-    List<String> getGroupBy();
-
-    Condition getHaving();
-
     List<OrderBy> getOrderByList();
 
     PageInfo getPageInfo();

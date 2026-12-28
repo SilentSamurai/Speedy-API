@@ -42,6 +42,10 @@ public class PathBuilder {
         return entityPath(entity) + SpeedyEndpoint.QUERY.path();
     }
 
+    public String aggregatePath(String entity) {
+        return entityPath(entity) + SpeedyEndpoint.AGGREGATE.path();
+    }
+
     public String countPath(String entity) {
         return entityPath(entity) + "/$count";
     }

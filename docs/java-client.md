@@ -140,7 +140,8 @@ List<Product> products = speedy.get("Product")
 
 These methods produce URL query parameters (`$select=id,name&$pageSize=20&...`) rather than JSON body fields,
 matching the [GET Operation](get-operation.md) API. For conditions, ordering, and count queries, use
-`speedy.query(...)` — see [SpeedyQuery](speedy-query.md).
+`speedy.query(...)` — see [SpeedyQuery](speedy-query.md). For counts, sums and averages per group, use
+`speedy.aggregate(...)` — see [Aggregate Operations](aggregate-operation.md#java-client).
 
 ## Character Encoding
 

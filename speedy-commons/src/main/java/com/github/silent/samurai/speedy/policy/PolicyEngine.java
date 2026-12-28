@@ -4,6 +4,7 @@ import com.github.silent.samurai.speedy.enums.ConditionOperator;
 import com.github.silent.samurai.speedy.enums.PermissionType;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
+import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.KeyFieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
@@ -92,8 +93,8 @@ public class PolicyEngine {
     /// A condition may read a linked row, as in {@code category.name}. {@code row} must then hold that
     /// linked row, not only its key; see {@link #rowConditionFields}.
     public PolicyEffect isAuthorized(PermissionType action, PolicyTarget target, SpeedyEntity row) {
-        boolean denyIfHiddenOnSomeRows = action == PermissionType.READ && target.field() != null && row == null;
-        return decide(action, target, row, denyIfHiddenOnSomeRows);
+        boolean readsField = action == PermissionType.READ && target.field() != null;
+        return decide(action, target, row, readsField ? Set.of(PolicyEffect.DENY) : Set.of());
     }
 
     /// Whether a query may filter or sort by a primary key field, of the entity it reads or of one
@@ -101,12 +102,26 @@ public class PolicyEngine {
     /// conditional whole-entity Deny hides, so unlike for other fields such a rule does not stand in
     /// the way. The key still has to be granted, and not denied outright, like any other field.
     public PolicyEffect isKeyUsableInQuery(KeyFieldMetadata key) {
-        return decide(PermissionType.READ, PolicyTarget.field(key.getEntityMetadata(), key), null, false);
+        return decide(PermissionType.READ, PolicyTarget.field(key.getEntityMetadata(), key), null, Set.of());
     }
 
-    /// @param denyIfHiddenOnSomeRows whether, without a row, a conditional Deny on whole rows denies
+    /// Whether the caller may read {@code field} on every row that {@link #rowVisibilityConditions} lets
+    /// through. Only for a query that applies those conditions to the entity the field belongs to.
+    ///
+    /// Such a query sees no row but those that some Allow on whole rows grants, and that Allow grants all
+    /// their fields. So unlike in {@link #isAuthorized} without a row, a conditional one counts. A
+    /// conditional Deny on whole rows leaves its rows in, so it still denies every field but the key.
+    public PolicyEffect isReadableOnVisibleRows(FieldMetadata field) {
+        return decide(PermissionType.READ, PolicyTarget.field(field.getEntityMetadata(), field), null,
+                field instanceof KeyFieldMetadata
+                        ? Set.of(PolicyEffect.ALLOW)
+                        : Set.of(PolicyEffect.ALLOW, PolicyEffect.DENY));
+    }
+
+    /// @param countWithoutRow which conditional rules on whole rows apply to a READ of a field although
+    ///                        there is no {@code row} to test them on
     private PolicyEffect decide(PermissionType action, PolicyTarget target, SpeedyEntity row,
-                                boolean denyIfHiddenOnSomeRows) {
+                                Set<PolicyEffect> countWithoutRow) {
         String entityName = target.entity().getName();
         String fieldName = target.field() == null ? null : target.field().getOutputPropertyName();
 
@@ -132,7 +147,7 @@ public class PolicyEngine {
                 applies = false;
             } else if (row == null) {
                 // For a READ of a field, only whole-entity rules get here.
-                applies = denyIfHiddenOnSomeRows && rule.effect() == PolicyEffect.DENY;
+                applies = countWithoutRow.contains(rule.effect());
             } else {
                 applies = appliesTo(rule, new ConditionContext(row, variables, target.entity()));
             }
