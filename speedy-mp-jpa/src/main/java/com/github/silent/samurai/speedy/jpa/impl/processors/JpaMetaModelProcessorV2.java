@@ -210,8 +210,12 @@ public class JpaMetaModelProcessorV2 implements MetaModelProcessor {
                 DynamicEnum dynamicEnum = DynamicEnum.of((Class<? extends Enum<?>>) effectiveType);
                 fieldMetadata.enumField(em, em, dynamicEnum);
             } else {
-                DynamicEnum dynamicEnum = DynamicEnum.of((Class<? extends Enum<?>>) effectiveType);
-                fieldMetadata.enumField(EnumMode.STRING, EnumMode.ORDINAL, dynamicEnum);
+                EnumColumn column = EnumColumn.of(entityManagerFactory, entityClass, attribute.getName(),
+                        effectiveType.asSubclass(Enum.class));
+                fieldMetadata.enumField(column.mode(), EnumMode.ORDINAL, column.values());
+                if (speedyType == null) {
+                    fieldMetadata.columnTypeOverride(column.type());
+                }
             }
         }
 

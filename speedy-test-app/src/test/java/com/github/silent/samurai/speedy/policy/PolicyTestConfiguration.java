@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Primary;
 @TestConfiguration(proxyBeanMethods = false)
 public class PolicyTestConfiguration {
 
-    static final String AUTH_CONTEXT_ATTRIBUTE = PolicyTestConfiguration.class.getName() + ".authContext";
+    public static final String AUTH_CONTEXT_ATTRIBUTE = PolicyTestConfiguration.class.getName() + ".authContext";
 
     @Bean
     @Primary
