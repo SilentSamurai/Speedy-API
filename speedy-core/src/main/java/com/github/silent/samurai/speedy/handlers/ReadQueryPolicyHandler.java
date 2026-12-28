@@ -10,9 +10,11 @@ import com.github.silent.samurai.speedy.interfaces.Handler;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
+import com.github.silent.samurai.speedy.interfaces.metadata.KeyFieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
 import com.github.silent.samurai.speedy.interfaces.query.OrderBy;
+import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 import com.github.silent.samurai.speedy.interfaces.query.SpeedyQuery;
 import com.github.silent.samurai.speedy.models.SpeedyQueryImpl;
 import com.github.silent.samurai.speedy.policy.PolicyEngine;
@@ -22,8 +24,8 @@ import com.github.silent.samurai.speedy.policy.condition.ConditionResolver;
 import com.github.silent.samurai.speedy.policy.model.PolicyEffect;
 import com.github.silent.samurai.speedy.utils.ReadQueryResolver;
 
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /// Applies every policy decision that can be made before a GET or $query is executed.
 ///
@@ -55,17 +57,27 @@ public class ReadQueryPolicyHandler implements Handler {
 
     private void enforceReferencedFieldAccess(PolicyEngine engine, SpeedyQuery query)
             throws BadRequestException {
-        Set<FieldMetadata> referenced = ConditionFields.referencedBy(query.getWhere());
+        List<QueryField> referenced = ConditionFields.pathsIn(query.getWhere());
         for (OrderBy orderBy : query.getOrderByList()) {
-            referenced.add(orderBy.getField().getMetadataForParsing());
+            referenced.add(orderBy.getField());
         }
 
-        for (FieldMetadata field : referenced) {
-            PolicyTarget target = PolicyTarget.field(field.getEntityMetadata(), field);
-            if (engine.isAuthorized(PermissionType.READ, target, null) != PolicyEffect.ALLOW) {
-                throw new BadRequestException(
-                        "Field '" + field.getOutputPropertyName() + "' cannot be used in a filter or sort");
+        for (QueryField path : referenced) {
+            requireUsable(engine, path.getMetadataForParsing());
+            if (path.isAssociated()) {
+                // category.name also tells which category the row has.
+                requireUsable(engine, path.getFieldMetadata());
             }
+        }
+    }
+
+    private void requireUsable(PolicyEngine engine, FieldMetadata field) throws BadRequestException {
+        PolicyEffect effect = field instanceof KeyFieldMetadata key
+                ? engine.isKeyUsableInQuery(key)
+                : engine.isAuthorized(PermissionType.READ, PolicyTarget.field(field.getEntityMetadata(), field), null);
+        if (effect != PolicyEffect.ALLOW) {
+            throw new BadRequestException(
+                    "Field '" + field.getOutputPropertyName() + "' cannot be used in a filter or sort");
         }
     }
 
