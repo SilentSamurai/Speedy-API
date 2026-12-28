@@ -11,6 +11,7 @@ import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.conditions.BooleanConditionImpl;
 import com.github.silent.samurai.speedy.policy.condition.ConditionContext;
+import com.github.silent.samurai.speedy.policy.condition.ConditionResult;
 import com.github.silent.samurai.speedy.policy.condition.QueryCondition;
 import com.github.silent.samurai.speedy.policy.model.PolicyDocument;
 import com.github.silent.samurai.speedy.policy.model.PolicyEffect;
@@ -21,9 +22,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 
 /// The per-request decision core, built once from the {@link SpeedyAuthContext} a request resolved
 /// (see {@code ISpeedyConfiguration.authContextPerReq()}). {@code DefaultSpeedyEngine} always
@@ -51,10 +53,14 @@ import java.util.Optional;
 ///   restriction, since they validate a write rather than gate read visibility.
 /// - {@link #rowVisibilityConditions}: not a per-target decision at all — it compiles a query
 ///   predicate for WHERE-injection so rows the caller can't read never come back from the
-///   database. Fails open (empty list = don't restrict) where `isAuthorized` fails closed, because
-///   per-row field omission remains the real security boundary regardless. Only whole-entity
+///   database. An empty list means "don't restrict", which is only the case if a rule grants every
+///   row or no rule decides about rows; per-row field omission applies in any case. Only whole-entity
 ///   selectors are considered here, so a field-specific rule's condition can never affect which
 ///   rows come back — row visibility and field visibility are fully independent.
+///
+/// A condition that cannot be decided, because it does not fit the entity or uses a variable that is not
+/// set, fails closed in both: it never makes an Allow apply, and always makes a Deny apply. See
+/// {@link ConditionResult}.
 public class PolicyEngine {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(PolicyEngine.class);
@@ -62,6 +68,8 @@ public class PolicyEngine {
     private final PolicyDocument document;
     @Getter
     private final Map<String, SpeedyValue> variables;
+    /// Denies already logged as undecided; one line per request says enough.
+    private final Set<SpeedyPolicy> reportedAsUndecided = new HashSet<>();
 
     public PolicyEngine(SpeedyAuthContext policy) {
         this.document = policy.document();
@@ -126,8 +134,7 @@ public class PolicyEngine {
                 // For a READ of a field, only whole-entity rules get here.
                 applies = denyIfHiddenOnSomeRows && rule.effect() == PolicyEffect.DENY;
             } else {
-                ConditionContext ctx = new ConditionContext(row, variables, target.entity());
-                applies = rule.conditions().stream().allMatch(c -> c.isSatisfied(ctx));
+                applies = appliesTo(rule, new ConditionContext(row, variables, target.entity()));
             }
             if (!applies) {
                 continue;
@@ -146,6 +153,21 @@ public class PolicyEngine {
             return PolicyEffect.ALLOW;
         }
         return document.defaultEffect();
+    }
+
+    private boolean appliesTo(SpeedyPolicy rule, ConditionContext ctx) {
+        ConditionResult result = ConditionResult.MET;
+        for (QueryCondition condition : rule.conditions()) {
+            result = result.and(condition.evaluate(ctx));
+        }
+        if (result != ConditionResult.UNDECIDED || rule.effect() != PolicyEffect.DENY) {
+            return result == ConditionResult.MET;
+        }
+        if (reportedAsUndecided.add(rule)) {
+            LOGGER.warn("Deny rule '{}' applies to rows of '{}' although its condition cannot be decided: it does not "
+                    + "fit the entity, or uses a variable that is not set", rule.id(), ctx.entityMetadata().getName());
+        }
+        return true;
     }
 
     /// The no-row overload. For a field-level READ this is the query-time "readable on every row"
@@ -217,8 +239,7 @@ public class PolicyEngine {
                 try {
                     fields.addAll(condition.referencedFields(entity));
                 } catch (SpeedyHttpException e) {
-                    // Never satisfied, see QueryCondition.isSatisfied: it reads nothing.
-                    LOGGER.debug("Policy condition of rule '{}' does not fit entity '{}'", rule.id(), entityName, e);
+                    // Undecided for every row, whatever the row holds. QueryCondition has logged it.
                 }
             }
         }
@@ -229,10 +250,9 @@ public class PolicyEngine {
     /// WHERE-injection so rows the caller cannot read never come back from the database. Only
     /// whole-entity selectors are considered — a field-specific rule's condition never
     /// contributes here, keeping row visibility independent of field visibility. Returns an empty
-    /// list — meaning "inject nothing, don't restrict" — in two fail-open cases: an
-    /// unconditional Allow rule already grants every row, or some conditional rule contains a
-    /// condition that cannot be translated (never wrongly hide a row the caller may in fact read;
-    /// per-row field omission remains the actual security boundary regardless).
+    /// list — meaning "inject nothing, don't restrict" — if there is no such rule, or if an
+    /// unconditional Allow rule already grants every row. A condition that cannot be decided finds no
+    /// row, so that not even the keys and the number of the other rows are disclosed.
     public List<Condition> rowVisibilityConditions(EntityMetadata entity) {
         String entityName = entity.getName();
         List<SpeedyPolicy> readAllows = new ArrayList<>();
@@ -259,12 +279,8 @@ public class PolicyEngine {
         for (SpeedyPolicy rule : readAllows) {
             ConditionContext ctx = new ConditionContext(null, variables, entity);
             List<Condition> translated = new ArrayList<>();
-            for (var condition : rule.conditions()) {
-                Optional<Condition> queryCondition = condition.toQueryCondition(ctx);
-                if (queryCondition.isEmpty()) {
-                    return List.of();
-                }
-                translated.add(queryCondition.get());
+            for (QueryCondition condition : rule.conditions()) {
+                translated.add(condition.toQueryCondition(ctx));
             }
             orBranches.add(translated.size() == 1 ? translated.get(0) : and(translated));
         }

@@ -2,17 +2,24 @@ package com.github.silent.samurai.speedy.policy.condition;
 
 import com.github.silent.samurai.speedy.enums.ConditionOperator;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
-import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
+import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
+import com.github.silent.samurai.speedy.interfaces.query.Literal;
 import com.github.silent.samurai.speedy.interfaces.query.QueryField;
+import com.github.silent.samurai.speedy.models.SpeedyBoolean;
+import com.github.silent.samurai.speedy.models.conditions.BinaryConditionImpl;
+import com.github.silent.samurai.speedy.models.conditions.BooleanConditionImpl;
+import com.github.silent.samurai.speedy.models.conditions.NormalField;
 import com.github.silent.samurai.speedy.serialization.MapStructureReader;
 import com.github.silent.samurai.speedy.serialization.StructureToQuery;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.stream.Stream;
 
 /// A row-level ABAC condition: a raw {@code Map} spec parsed lazily, on first use against the
 /// entity it's evaluated for, by {@link StructureToQuery} — the same {@code $or}/{@code $and}/
@@ -23,39 +30,59 @@ import java.util.Optional;
 /// only kind of policy condition Speedy supports — there is no discriminator or plugin point.
 public class QueryCondition {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(QueryCondition.class);
+
     private final Map<String, Object> rawSpec;
-    private Condition parsedCondition;
-    private EntityMetadata parsedFor;
+    private Parsed parsed;
 
     public QueryCondition(Map<String, Object> rawSpec) {
         this.rawSpec = Map.copyOf(rawSpec);
     }
 
-    public boolean isSatisfied(ConditionContext ctx) {
+    /// What the condition says about the row in {@code ctx}; {@link ConditionResult#UNDECIDED} also if it
+    /// does not fit the entity at all.
+    public ConditionResult evaluate(ConditionContext ctx) {
         try {
-            Condition condition = ensureParsed(ctx.entityMetadata());
-            return ConditionEvaluator.evaluate(condition, ctx);
+            return ConditionEvaluator.evaluate(ensureParsed(ctx.entityMetadata()), ctx);
         } catch (SpeedyHttpException e) {
-            return false;
+            return ConditionResult.UNDECIDED; // logged by ensureParsed
         }
     }
 
-    public Optional<Condition> toQueryCondition(ConditionContext ctx) {
+    /// The condition for a query that is to find the rows of an Allow. A part that cannot be decided is
+    /// met by no row there, just as it grants nothing in {@link #evaluate}.
+    public Condition toQueryCondition(ConditionContext ctx) {
+        Condition noRow = noRow(ctx.entityMetadata());
         try {
-            Condition condition = ensureParsed(ctx.entityMetadata());
-            Map<String, SpeedyValue> variables = ctx.variables();
-            if (variables != null && !variables.isEmpty()) {
-                condition = ConditionResolver.resolve(condition, variables);
-            }
+            Condition condition = ConditionResolver.resolve(
+                    ensureParsed(ctx.entityMetadata()), ctx.variables(), noRow);
             if (condition instanceof BooleanCondition bc
                     && bc.getOperator() == ConditionOperator.AND
                     && bc.getConditions().size() == 1) {
                 condition = bc.getConditions().get(0);
             }
-            return Optional.of(condition);
+            return condition;
         } catch (SpeedyHttpException e) {
-            return Optional.empty();
+            return noRow; // logged by ensureParsed
         }
+    }
+
+    /// A condition no row meets, made of operators every backend has: no field is both null and not null.
+    private static Condition noRow(EntityMetadata entityMetadata) {
+        FieldMetadata field = Stream.concat(entityMetadata.getKeyFields().stream(), entityMetadata.getAllFields().stream())
+                .filter(candidate -> !candidate.isCollection())
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Entity '" + entityMetadata.getName() + "' has no fields"));
+        BooleanCondition contradiction = new BooleanConditionImpl(ConditionOperator.AND);
+        try {
+            for (ConditionOperator operator : List.of(ConditionOperator.ISNULL, ConditionOperator.ISNOTNULL)) {
+                contradiction.addSubCondition(
+                        new BinaryConditionImpl(new NormalField(field), operator, new Literal(new SpeedyBoolean(true))));
+            }
+        } catch (SpeedyHttpException e) {
+            throw new IllegalStateException(e);
+        }
+        return contradiction;
     }
 
     /// The entity fields this condition reads — both sides of every leaf predicate, so a
@@ -67,10 +94,30 @@ public class QueryCondition {
     }
 
     private Condition ensureParsed(EntityMetadata entityMetadata) throws SpeedyHttpException {
-        if (parsedCondition == null || parsedFor != entityMetadata) {
-            parsedCondition = new StructureToQuery().parseCondition(entityMetadata, new MapStructureReader(rawSpec));
-            parsedFor = entityMetadata;
+        Parsed current = parsed;
+        if (current == null || current.entity() != entityMetadata) {
+            current = parse(entityMetadata);
+            parsed = current;
         }
-        return parsedCondition;
+        if (current.failure() != null) {
+            throw current.failure();
+        }
+        return current.condition();
+    }
+
+    private Parsed parse(EntityMetadata entityMetadata) {
+        try {
+            return new Parsed(entityMetadata, new StructureToQuery()
+                    .parseCondition(entityMetadata, new MapStructureReader(rawSpec)), null);
+        } catch (SpeedyHttpException e) {
+            LOGGER.warn("A policy condition does not fit entity '{}': an Allow with it grants nothing, a Deny with it "
+                    + "applies to every row", entityMetadata.getName(), e);
+            return new Parsed(entityMetadata, null, e);
+        }
+    }
+
+    /// The outcome of parsing for one entity, kept because a condition is evaluated for every field of
+    /// every row.
+    private record Parsed(EntityMetadata entity, Condition condition, SpeedyHttpException failure) {
     }
 }

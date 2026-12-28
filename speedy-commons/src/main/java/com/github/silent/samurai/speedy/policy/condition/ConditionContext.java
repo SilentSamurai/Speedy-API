@@ -11,6 +11,10 @@ import java.util.Map;
 /// variables for {@code ${name}} references, and the entity metadata the row belongs to.
 public record ConditionContext(SpeedyEntity row, Map<String, SpeedyValue> variables, EntityMetadata entityMetadata) {
 
+    public ConditionContext {
+        variables = variables == null ? Map.of() : variables;
+    }
+
     public ConditionContext(SpeedyEntity row, EntityMetadata entityMetadata) {
         this(row, null, entityMetadata);
     }
