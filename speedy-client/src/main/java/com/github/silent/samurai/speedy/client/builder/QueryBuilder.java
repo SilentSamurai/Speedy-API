@@ -12,6 +12,7 @@ import com.github.silent.samurai.speedy.client.internal.FormatHeaders;
 import com.github.silent.samurai.speedy.client.internal.PathBuilder;
 import com.github.silent.samurai.speedy.client.internal.RequestSender;
 import com.github.silent.samurai.speedy.client.internal.ResponseParser;
+import com.github.silent.samurai.speedy.client.internal.WhereClause;
 import com.github.silent.samurai.speedy.client.transport.SpeedyRawResponse;
 import com.github.silent.samurai.speedy.client.transport.SpeedyRequest;
 
@@ -63,23 +64,18 @@ public class QueryBuilder {
     }
 
     /**
-     * Sets WHERE conditions for the query.
+     * Adds WHERE conditions to the query. A row must match all of them, including those of earlier
+     * calls.
      */
     public QueryBuilder where(JsonNode... conditions) {
         if (conditions == null) {
             return this;
         }
         for (JsonNode condition : conditions) {
-            if (condition.has("$and") || condition.has("$or")) {
-                body.remove("$where");
-                body.setAll((ObjectNode) condition);
-                return this;
-            }
             if (!body.has("$where")) {
                 body.set("$where", mapper.createObjectNode());
             }
-            ObjectNode whereNode = (ObjectNode) body.get("$where");
-            condition.fields().forEachRemaining(entry -> whereNode.set(entry.getKey(), entry.getValue()));
+            WhereClause.add((ObjectNode) body.get("$where"), condition);
         }
         return this;
     }

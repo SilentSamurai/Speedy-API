@@ -11,6 +11,7 @@ import com.github.silent.samurai.speedy.client.internal.FormatHeaders;
 import com.github.silent.samurai.speedy.client.internal.PathBuilder;
 import com.github.silent.samurai.speedy.client.internal.RequestSender;
 import com.github.silent.samurai.speedy.client.internal.ResponseParser;
+import com.github.silent.samurai.speedy.client.internal.WhereClause;
 import com.github.silent.samurai.speedy.client.transport.SpeedyRequest;
 import com.github.silent.samurai.speedy.enums.AggregateFunction;
 import com.github.silent.samurai.speedy.enums.DateUnit;
@@ -191,23 +192,15 @@ public class AggregateBuilder {
         }
     }
 
-    /**
-     * A single condition is sent as it is. As soon as there are more, they become the entries of an
-     * {@code $and}: two of them may be about the same field.
-     */
     private void addConditions(String clause, JsonNode... conditions) {
         for (JsonNode condition : conditions) {
             if (condition == null || !condition.isObject() || condition.isEmpty()) {
                 throw new IllegalArgumentException("A condition must not be null or empty.");
             }
-            JsonNode present = body.get(clause);
-            if (present == null) {
-                body.set(clause, condition);
-            } else {
-                ObjectNode both = body.objectNode();
-                both.putArray("$and").add(present).add(condition);
-                body.set(clause, both);
+            if (!body.has(clause)) {
+                body.set(clause, body.objectNode());
             }
+            WhereClause.add((ObjectNode) body.get(clause), condition);
         }
     }
 }

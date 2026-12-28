@@ -487,6 +487,21 @@ class AggregateTest {
         assertTrue(refused.getMessage().contains("'notes' is not a number"), refused.getMessage());
     }
 
+    /// More conditions than the levels of nesting the server allows.
+    @Test
+    void theJavaClientSendsManyConditions() {
+        SpeedyAggregateResult result = speedy.aggregate("Invoice")
+                .where(condition("notes", eq(run)))
+                .where(condition("paid", gt(1)), condition("paid", gt(2)), condition("paid", gt(3)))
+                .where(condition("paid", lt(99)), condition("paid", lt(98)), condition("paid", lt(97)))
+                .count("n")
+                .having(condition("n", gt(0)), condition("n", gt(1)), condition("n", gt(2)))
+                .having(condition("n", lt(9)), condition("n", lt(8)), condition("n", lt(7)))
+                .execute();
+
+        assertEquals(3, result.rows().get(0).total("n").intValue());
+    }
+
     // ---- helpers ----
 
     private Speedy client(SpeedyFormat format) {

@@ -10,6 +10,7 @@ import com.github.silent.samurai.speedy.client.SpeedyResult;
 import com.github.silent.samurai.speedy.client.internal.GetQueryString;
 import com.github.silent.samurai.speedy.client.internal.PathBuilder;
 import com.github.silent.samurai.speedy.client.internal.ResponseParser;
+import com.github.silent.samurai.speedy.client.internal.WhereClause;
 import com.github.silent.samurai.speedy.client.transport.SpeedyRawResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -423,14 +424,8 @@ public class SpeedyTest {
         public TestQueryBuilder where(JsonNode... conditions) {
             if (conditions == null) return this;
             for (JsonNode condition : conditions) {
-                if (condition.has("$and") || condition.has("$or")) {
-                    body.remove("$where");
-                    body.setAll((ObjectNode) condition);
-                    return this;
-                }
                 if (!body.has("$where")) body.set("$where", mapper.createObjectNode());
-                ObjectNode whereNode = (ObjectNode) body.get("$where");
-                condition.fields().forEachRemaining(e -> whereNode.set(e.getKey(), e.getValue()));
+                WhereClause.add((ObjectNode) body.get("$where"), condition);
             }
             return this;
         }
