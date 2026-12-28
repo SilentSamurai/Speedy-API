@@ -149,6 +149,29 @@ class ReadQueryPolicyHandlerTest {
         assertAccepted(orderBy("category.name"), rules);
     }
 
+    /// A rule decides on what was loaded, so what it tests has to be loaded, selected or not. The
+    /// response still has the selected fields only.
+    @Test
+    void whatARuleTestsIsLoadedAlthoughItIsNotSelected() throws Exception {
+        Map<String, Object> body = Map.of("$select", List.of("description"));
+
+        SpeedyQuery ownField = process("Product", body, allow("Product.*"), denyRows("Product.*"));
+        assertEquals(Set.of("description", "name"), ownField.getSelect());
+        assertEquals(Set.of("description"), ownField.getResponseSelect());
+
+        SpeedyQuery linkedField = process("Product", body, allow("Product.*"), denyRows("Product.*", "category.name"));
+        assertEquals(Set.of("description", "category"), linkedField.getSelect());
+        assertEquals(Set.of("description"), linkedField.getResponseSelect());
+
+        SpeedyQuery noCondition = process("Product", body, allow("Product.*"));
+        assertEquals(Set.of("description"), noCondition.getSelect());
+        assertEquals(Set.of("description"), noCondition.getResponseSelect());
+
+        SpeedyQuery everything = process("Product", Map.of(), allow("Product.*"), denyRows("Product.*"));
+        assertEquals(Set.of(), everything.getSelect());
+        assertEquals(Set.of(), everything.getResponseSelect());
+    }
+
     private static Map<String, Object> where(Map<String, Object> condition) {
         return Map.of("$where", condition);
     }
@@ -185,6 +208,11 @@ class ReadQueryPolicyHandlerTest {
     }
 
     private static void processOn(String entity, Map<String, Object> body, SpeedyPolicy... rules) throws Exception {
+        process(entity, body, rules);
+    }
+
+    private static SpeedyQuery process(String entity, Map<String, Object> body, SpeedyPolicy... rules)
+            throws Exception {
         MetaModelBuilder builder = MetadataBuilder.builder();
         EntityBuilder category = builder.entity("Category");
         category.keyField("id", "ID", ColumnType.VARCHAR);
@@ -207,6 +235,7 @@ class ReadQueryPolicyHandlerTest {
         new ReadQueryPolicyHandler().process(new SpeedyContext()
                 .put(PolicyEngine.class, new PolicyEngine(PolicyBuilder.from(document).build()))
                 .put(SpeedyBody.class, query));
+        return query;
     }
 
     private static EntityMetadata metadata(String name) {

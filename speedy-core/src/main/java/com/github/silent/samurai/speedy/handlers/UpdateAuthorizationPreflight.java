@@ -41,8 +41,10 @@ public class UpdateAuthorizationPreflight implements Handler {
         PolicyEngine engine = context.find(PolicyEngine.class)
                 .orElseThrow(() -> new InternalServerError("Policy engine is required"));
 
+        PolicyRows rows = PolicyRows.load(context, permission, existingEntities.byKey().values());
+
         for (SpeedyUpdateBody.Item item : body.getItems()) {
-            SpeedyEntity existingRow = existingEntities.get(item.getPk());
+            SpeedyEntity existingRow = rows.of(existingEntities.get(item.getPk()));
             if (!enforceFieldPolicy(engine, entityMetadata, item.getEntity(), existingRow)) {
                 enforceRowPolicy(engine, entityMetadata, existingRow);
             }

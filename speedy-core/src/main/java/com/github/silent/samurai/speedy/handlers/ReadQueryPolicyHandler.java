@@ -44,6 +44,7 @@ public class ReadQueryPolicyHandler implements Handler {
 
         enforceEntityAccess(engine, entityMetadata);
         enforceReferencedFieldAccess(engine, query);
+        loadConditionFields(engine, entityMetadata, query);
         injectRowVisibility(engine, entityMetadata, query);
         resolveVariables(engine, query);
     }
@@ -78,6 +79,20 @@ public class ReadQueryPolicyHandler implements Handler {
         if (effect != PolicyEffect.ALLOW) {
             throw new BadRequestException(
                     "Field '" + field.getOutputPropertyName() + "' cannot be used in a filter or sort");
+        }
+    }
+
+    /// {@code $select} also limits what is loaded. A field a rule tests must not be missing then: it
+    /// would read as empty, and {@link ReadFieldFilterHandler} would decide on that.
+    private void loadConditionFields(PolicyEngine engine, EntityMetadata entityMetadata, SpeedyQuery query) {
+        if (query.getSelect().isEmpty()) {
+            return;
+        }
+        List<String> fields = engine.rowConditionFields(entityMetadata, PermissionType.READ).stream()
+                .map(field -> field.getFieldMetadata().getOutputPropertyName())
+                .toList();
+        if (!fields.isEmpty()) {
+            ((SpeedyQueryImpl) query).loadAlso(fields);
         }
     }
 

@@ -21,9 +21,11 @@ import org.junit.jupiter.api.Test;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /// Covers the batched `$expand` resolution: association targets are fetched one query per
@@ -193,6 +195,40 @@ class RecordToSpeedyBatchTest {
         assertEquals("c1", categoryRef.asObject().get(category.field("id")).asText());
     }
 
+    @Test
+    void linkedRowsAreFetchedTogether() throws Exception {
+        RecordingRowReader reader = new RecordingRowReader();
+        reader.addRow(categoryRow("c1", "Tools"));
+        reader.addRow(categoryRow("c2", "Toys"));
+
+        Map<SpeedyValue, SpeedyEntity> rows = new RecordToSpeedy(reader)
+                .linkedRows(product.field("category"), List.of(Speedy.from("c1"), Speedy.from("c2"), Speedy.from("c1")));
+
+        assertEquals(1, reader.fkFetches.size(), reader.fkFetches.toString());
+        assertEquals("Tools", rows.get(Speedy.from("c1")).get(category.field("name")).asText());
+        assertEquals("Toys", rows.get(Speedy.from("c2")).get(category.field("name")).asText());
+    }
+
+    /// A native UUID column or a case-insensitive collation finds the row for another spelling of its
+    /// key. A row the database finds must not be reported as missing.
+    @Test
+    void aLinkedRowIsFoundByAnotherSpellingOfItsKey() throws Exception {
+        RecordingRowReader reader = new RecordingRowReader() {
+            @Override
+            public List<SpeedyEntity> selectByFks(FieldMetadata association, List<SpeedyValue> fkValues) {
+                return super.selectByFks(association,
+                        fkValues.stream().map(fk -> (SpeedyValue) Speedy.from(fk.asText().toLowerCase())).toList());
+            }
+        };
+        reader.addRow(categoryRow("c1", "Tools"));
+
+        Map<SpeedyValue, SpeedyEntity> rows = new RecordToSpeedy(reader)
+                .linkedRows(product.field("category"), List.of(Speedy.from("C1"), Speedy.from("gone")));
+
+        assertEquals("Tools", rows.get(Speedy.from("C1")).get(category.field("name")).asText());
+        assertFalse(rows.containsKey(Speedy.from("gone")));
+    }
+
     private SpeedyEntity inventoryRow(String id, String productFk) throws Exception {
         SpeedyEntity row = new SpeedyEntity(inventory);
         row.put(inventory.field("id"), Speedy.from(id));
@@ -223,7 +259,7 @@ class RecordToSpeedyBatchTest {
 
     /// Hand-written {@link RowReader} that serves rows from an in-memory table and records the
     /// foreign-key batches it was asked for, so a test can assert how many round-trips happened.
-    private static final class RecordingRowReader implements RowReader {
+    private static class RecordingRowReader implements RowReader {
 
         private final List<SpeedyEntity> table = new ArrayList<>();
         private final List<List<SpeedyValue>> fkFetches = new ArrayList<>();

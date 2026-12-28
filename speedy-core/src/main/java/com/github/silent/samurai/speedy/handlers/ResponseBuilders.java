@@ -42,7 +42,7 @@ public final class ResponseBuilders {
                                                           List<SpeedyEntity> entities,
                                                           SpeedyQuery speedyQuery,
                                                           QueryResult result) {
-        Predicate<FieldMetadata> selectPredicate = FieldPredicates.buildFieldPredicate(speedyQuery.getSelect());
+        Predicate<FieldMetadata> selectPredicate = FieldPredicates.buildFieldPredicate(speedyQuery.getResponseSelect());
         BiPredicate<SpeedyEntity, FieldMetadata> fieldPredicate = (entity, fieldMetadata) -> selectPredicate.test(fieldMetadata);
         return SpeedyEntityResponse.builder()
                 .entityMetadata(entityMetadata)

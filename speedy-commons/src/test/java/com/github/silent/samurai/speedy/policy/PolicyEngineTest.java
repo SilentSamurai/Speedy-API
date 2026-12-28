@@ -3,13 +3,18 @@ package com.github.silent.samurai.speedy.policy;
 import com.github.silent.samurai.speedy.enums.ColumnType;
 import com.github.silent.samurai.speedy.enums.PermissionType;
 import com.github.silent.samurai.speedy.exceptions.NotFoundException;
+import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
+import com.github.silent.samurai.speedy.interfaces.metadata.MetaModel;
 import com.github.silent.samurai.speedy.interfaces.query.BinaryCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
+import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 import com.github.silent.samurai.speedy.metadata.EntityBuilder;
+import com.github.silent.samurai.speedy.metadata.MetaModelBuilder;
 import com.github.silent.samurai.speedy.metadata.MetadataBuilder;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
+import com.github.silent.samurai.speedy.models.SpeedyNull;
 import com.github.silent.samurai.speedy.models.SpeedyText;
 import com.github.silent.samurai.speedy.policy.condition.QueryCondition;
 import com.github.silent.samurai.speedy.policy.model.PolicyDocument;
@@ -24,6 +29,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PolicyEngineTest {
@@ -227,6 +233,126 @@ class PolicyEngineTest {
                     engine.isAuthorized(action, PolicyTarget.field(employee, employee.getField("name")), null),
                     action.name());
         }
+    }
+
+    /// Product and Category both have a name. A rule on `category.name` is about the category's.
+    @Test
+    void linkedField_isReadFromTheLinkedRow() throws NotFoundException {
+        MetaModel model = productsInCategories();
+        SpeedyEntity hammer = product(model, "Hammer", category(model, "c1", "Tools"));
+
+        assertTrue(allowsUpdate(hammer, Map.of("category.name", "Tools")));
+        assertFalse(allowsUpdate(hammer, Map.of("category.name", "Hammer")));
+        assertTrue(allowsUpdate(hammer, Map.of("category.id", "c1")));
+        assertFalse(allowsUpdate(hammer, Map.of("category.id", "p1")));
+
+        assertFalse(allowsUpdate(hammer, Map.of("name", "$category.name")));
+        assertTrue(allowsUpdate(product(model, "Tools", category(model, "c1", "Tools")),
+                Map.of("name", "$category.name")));
+    }
+
+    /// The association itself stands for the key of the linked row, as it does in a query.
+    @Test
+    void association_isComparedByItsForeignKey() throws NotFoundException {
+        MetaModel model = productsInCategories();
+        SpeedyEntity hammer = product(model, "Hammer", category(model, "c1", "Tools"));
+        SpeedyEntity unlinked = product(model, "Nail", SpeedyNull.SPEEDY_NULL);
+
+        assertTrue(allowsUpdate(hammer, Map.of("category", "c1")));
+        assertFalse(allowsUpdate(hammer, Map.of("category", "c2")));
+        assertFalse(allowsUpdate(unlinked, Map.of("category", "c1")));
+        assertTrue(allowsUpdate(unlinked, Map.of("category", "$isnull")));
+        assertFalse(allowsUpdate(hammer, Map.of("category", "$isnull")));
+    }
+
+    @Test
+    void linkedField_isEmptyWithoutALinkedRow() throws NotFoundException {
+        MetaModel model = productsInCategories();
+        SpeedyEntity unlinked = product(model, "Nail", SpeedyNull.SPEEDY_NULL);
+
+        assertTrue(allowsUpdate(unlinked, Map.of("category.name", "$isnull")));
+        assertFalse(allowsUpdate(unlinked, Map.of("category.name", "$isnotnull")));
+        assertFalse(allowsUpdate(unlinked, Map.of("category.name", "Nail")));
+        for (String operator : List.of("$gt", "$gte", "$lt", "$lte")) {
+            assertFalse(allowsUpdate(unlinked, Map.of("category.name", Map.of(operator, "Nail"))), operator);
+            assertFalse(allowsUpdate(unlinked, Map.of("name", Map.of(operator, "$category.name"))), operator);
+        }
+        assertFalse(allowsUpdate(unlinked, Map.of("category.name", Map.of("$between", List.of("A", "Z")))));
+        assertFalse(allowsUpdate(unlinked, Map.of("category.name", Map.of("$matches", "*"))));
+    }
+
+    /// An answer here would have to be a guess, and none is safe for both an Allow and a Deny.
+    @Test
+    void linkedField_isNeverGuessedIfTheLinkedRowWasNotLoaded() throws NotFoundException {
+        MetaModel model = productsInCategories();
+        SpeedyEntity keyOnly = new SpeedyEntity(model.findEntityMetadata("Category"));
+        keyOnly.put("id", new SpeedyText("c1"));
+        SpeedyEntity hammer = product(model, "Hammer", keyOnly);
+
+        assertThrows(IllegalStateException.class, () -> allowsUpdate(hammer, Map.of("category.name", "Tools")));
+        assertTrue(allowsUpdate(hammer, Map.of("category.id", "c1")));
+    }
+
+    /// What has to be loaded before rows are decided about: only what a condition can still change.
+    @Test
+    void rowConditionFields_areThoseOfConditionsThatDecideAboutRows() throws NotFoundException {
+        EntityMetadata product = productsInCategories().findEntityMetadata("Product");
+        PolicyEngine engine = engineOf(PolicyEffect.DENY,
+                conditional(PolicyEffect.DENY, PermissionType.READ, "Product.*", Map.of("category.name", "$name")),
+                conditional(PolicyEffect.ALLOW, PermissionType.READ, "Product.name", Map.of("id", "p1")),
+                conditional(PolicyEffect.ALLOW, PermissionType.READ, "Product.*", Map.of("unknown", "x")),
+                conditional(PolicyEffect.ALLOW, PermissionType.READ, "Category.*", Map.of("id", "c1")),
+                conditional(PolicyEffect.ALLOW, PermissionType.UPDATE, "Product.name", Map.of("category.id", "c1")));
+
+        assertEquals(List.of("category.name", "name"), paths(engine.rowConditionFields(product, PermissionType.READ)));
+        assertEquals(List.of("category.id"), paths(engine.rowConditionFields(product, PermissionType.UPDATE)));
+        assertEquals(List.of(), paths(engine.rowConditionFields(product, PermissionType.DELETE)));
+    }
+
+    private static List<String> paths(List<QueryField> fields) {
+        return fields.stream()
+                .map(field -> field.getFieldMetadata().getOutputPropertyName()
+                        + (field.isAssociated() ? "." + field.getAssociatedFieldMetadata().getOutputPropertyName() : ""))
+                .toList();
+    }
+
+    private static SpeedyPolicy conditional(PolicyEffect effect, PermissionType action, String resource,
+                                            Map<String, Object> condition) {
+        return new SpeedyPolicy("rule", effect, Set.of(action), resource, List.of(new QueryCondition(condition)));
+    }
+
+    private static boolean allowsUpdate(SpeedyEntity row, Map<String, Object> condition) {
+        PolicyEngine engine = engineOf(PolicyEffect.DENY,
+                conditional(PolicyEffect.ALLOW, PermissionType.UPDATE, "Product.*", condition));
+        return engine.isAuthorized(PermissionType.UPDATE, PolicyTarget.entity(row.getMetadata()), row) == PolicyEffect.ALLOW;
+    }
+
+    private static MetaModel productsInCategories() throws NotFoundException {
+        MetaModelBuilder builder = MetadataBuilder.builder();
+        EntityBuilder category = builder.entity("Category");
+        category.keyField("id", "ID", ColumnType.VARCHAR);
+        category.field("name", "NAME", ColumnType.VARCHAR);
+        EntityBuilder product = builder.entity("Product");
+        product.keyField("id", "ID", ColumnType.VARCHAR);
+        product.field("name", "NAME", ColumnType.VARCHAR);
+        product.field("category", "CATEGORY_ID", ColumnType.VARCHAR)
+                .associateWith(category.keyFields().iterator().next());
+        return builder.build();
+    }
+
+    private static SpeedyEntity category(MetaModel model, String id, String name) throws NotFoundException {
+        SpeedyEntity row = new SpeedyEntity(model.findEntityMetadata("Category"));
+        row.put("id", new SpeedyText(id));
+        row.put("name", new SpeedyText(name));
+        return row;
+    }
+
+    private static SpeedyEntity product(MetaModel model, String name, SpeedyValue category) throws NotFoundException {
+        SpeedyEntity row = new SpeedyEntity(model.findEntityMetadata("Product"));
+        row.put("id", new SpeedyText("p1"));
+        row.put("name", new SpeedyText(name));
+        row.put("category", category);
+        return row;
     }
 
     @Test

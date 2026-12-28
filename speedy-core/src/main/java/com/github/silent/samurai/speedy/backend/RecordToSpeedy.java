@@ -16,7 +16,8 @@ import com.github.silent.samurai.speedy.utils.Speedy;
 import com.github.silent.samurai.speedy.utils.SpeedyEntityUtil;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,27 @@ public class RecordToSpeedy {
             throws SpeedyHttpException {
         ExpansionPathTracker pathTracker = new ExpansionPathTracker(expand);
         enrich(rows, from, pathTracker);
+        return rows;
+    }
+
+    /// The rows that {@code foreignKeys} of {@code association} point to, each under the foreign key
+    /// that was asked for, with their own associations as keys.
+    public Map<SpeedyValue, SpeedyEntity> linkedRows(FieldMetadata association, Collection<SpeedyValue> foreignKeys)
+            throws SpeedyHttpException {
+        Map<SpeedyValue, SpeedyEntity> rows = fetchTargets(association, new LinkedHashSet<>(foreignKeys));
+        for (SpeedyValue foreignKey : foreignKeys) {
+            if (rows.containsKey(foreignKey)) {
+                continue;
+            }
+            // Either there is no such row, or the database takes two spellings for the same key, as a
+            // case-insensitive collation or a native UUID column does. Asked for one key only, it is
+            // the database that decides.
+            List<SpeedyEntity> match = rowReader.selectByFks(association, List.of(foreignKey));
+            if (!match.isEmpty()) {
+                rows.put(foreignKey, match.get(0));
+            }
+        }
+        enrich(new ArrayList<>(rows.values()), association.getAssociationMetadata(), new ExpansionPathTracker(Set.of()));
         return rows;
     }
 
@@ -136,8 +158,25 @@ public class RecordToSpeedy {
                     + association.getOutputPropertyName() + "' on entity '" + entityMetadata.getName() + "'");
         }
 
-        Map<SpeedyValue, SpeedyEntity> targetsByFk = new HashMap<>();
-        List<SpeedyEntity> targets = new ArrayList<>();
+        Map<SpeedyValue, SpeedyEntity> targetsByFk = fetchTargets(association, distinctFks);
+
+        // Recurse on the deduplicated targets, so the next level is also one fetch for the whole set.
+        enrich(new ArrayList<>(targetsByFk.values()), association.getAssociationMetadata(), pathTracker);
+
+        for (SpeedyEntity row : rows) {
+            SpeedyValue fk = foreignKeyOf(row, association);
+            SpeedyEntity target = fk == null ? null : targetsByFk.get(fk);
+            // An unresolved foreign key (absent column, SQL NULL, or no matching target row) reads as
+            // null, exactly as the per-row fetch did.
+            row.put(association, target == null ? Speedy.fromNull() : target);
+        }
+    }
+
+    /// Fetches the flat target rows of {@code association} for a set of foreign keys, each under the
+    /// foreign key it is stored with and in the order the backend returned them.
+    private Map<SpeedyValue, SpeedyEntity> fetchTargets(FieldMetadata association, Set<SpeedyValue> distinctFks)
+            throws SpeedyHttpException {
+        Map<SpeedyValue, SpeedyEntity> targetsByFk = new LinkedHashMap<>();
 
         // Chunked so the emitted IN list stays within backend limits (Oracle caps it at 1000 elements,
         // and a page can carry more keys than that).
@@ -152,22 +191,10 @@ public class RecordToSpeedy {
                     continue;
                 }
                 // First row wins per foreign key, matching the single-row fetch this replaces.
-                if (targetsByFk.putIfAbsent(targetFk.get(), target) == null) {
-                    targets.add(target);
-                }
+                targetsByFk.putIfAbsent(targetFk.get(), target);
             }
         }
-
-        // Recurse on the deduplicated targets, so the next level is also one fetch for the whole set.
-        enrich(targets, association.getAssociationMetadata(), pathTracker);
-
-        for (SpeedyEntity row : rows) {
-            SpeedyValue fk = foreignKeyOf(row, association);
-            SpeedyEntity target = fk == null ? null : targetsByFk.get(fk);
-            // An unresolved foreign key (absent column, SQL NULL, or no matching target row) reads as
-            // null, exactly as the per-row fetch did.
-            row.put(association, target == null ? Speedy.fromNull() : target);
-        }
+        return targetsByFk;
     }
 
     /// The usable foreign-key value {@code association} carries on {@code row}, or null when the row

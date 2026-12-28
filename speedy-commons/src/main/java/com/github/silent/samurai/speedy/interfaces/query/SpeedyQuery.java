@@ -24,7 +24,14 @@ public interface SpeedyQuery extends SpeedyBody {
 
     Set<String> getExpand();
 
+    /// The fields to load; empty for all of them.
     Set<String> getSelect();
+
+    /// The fields to return; empty for all of them. Differs from {@link #getSelect()} only if fields
+    /// have to be loaded that the caller did not ask for.
+    default Set<String> getResponseSelect() {
+        return getSelect();
+    }
 
     boolean isCountRequest();
 

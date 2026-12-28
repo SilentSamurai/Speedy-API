@@ -13,6 +13,7 @@ import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 import com.github.silent.samurai.speedy.interfaces.query.VariableRef;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.SpeedyNull;
+import com.github.silent.samurai.speedy.utils.SpeedyEntityUtil;
 
 import java.util.Collection;
 import java.util.List;
@@ -39,12 +40,11 @@ public final class ConditionEvaluator {
             return false;
         }
         QueryField field = c.getField();
-        FieldMetadata fieldMetadata = field.getMetadataForParsing();
         SpeedyEntity row = ctx.row();
-        if (!row.has(fieldMetadata)) {
+        if (!row.has(field.getFieldMetadata())) {
             return false;
         }
-        SpeedyValue fieldValue = row.get(fieldMetadata);
+        SpeedyValue fieldValue = valueIn(row, field);
         ConditionOperator op = c.getOperator();
         Expression expr = c.getExpression();
         if (op == ConditionOperator.ISNULL) {
@@ -54,6 +54,12 @@ public final class ConditionEvaluator {
             return fieldValue != null && !fieldValue.isNull();
         }
         SpeedyValue rhs = resolveExpression(expr, ctx);
+        if (comparesOrder(op) && (isEmptyLinkedField(field, fieldValue)
+                || expr instanceof Identifier id && isEmptyLinkedField(id.field(), rhs))) {
+            // A row that links to nothing is neither below nor above any value, just as in the SQL of
+            // the same condition.
+            return false;
+        }
         return switch (op) {
             case EQ -> PolicyValueEquals.equals(fieldValue, rhs);
             case NEQ -> !PolicyValueEquals.equals(fieldValue, rhs);
@@ -67,6 +73,43 @@ public final class ConditionEvaluator {
             case PATTERN_MATCHING -> patternMatch(fieldValue, rhs);
             default -> false;
         };
+    }
+
+    private static boolean isEmptyLinkedField(QueryField field, SpeedyValue value) {
+        return field.isAssociated() && (value == null || value.isNull());
+    }
+
+    private static boolean comparesOrder(ConditionOperator op) {
+        return switch (op) {
+            case GT, LT, GTE, LTE, BETWEEN, PATTERN_MATCHING -> true;
+            default -> false;
+        };
+    }
+
+    /// What {@code field} holds for {@code row}, which must have the field itself or, for a path such
+    /// as {@code category.name}, the association. The fields of a path are those of the linked row;
+    /// they are never looked up in {@code row}, which may have a field of the same name. A row that
+    /// links to nothing has null in all of them. The association itself, as in {@code category}, stands
+    /// for its foreign key, which is what a query compares too.
+    private static SpeedyValue valueIn(SpeedyEntity row, QueryField field) {
+        SpeedyValue value = row.get(field.getFieldMetadata());
+        if (!field.isAssociated()) {
+            return field.getFieldMetadata().isAssociation() && value != null && value.isObject()
+                    ? SpeedyEntityUtil.foreignKeyOf(value.asObject(), field.getFieldMetadata())
+                            .orElse(SpeedyNull.SPEEDY_NULL)
+                    : value;
+        }
+        if (value == null || value.isNull()) {
+            return SpeedyNull.SPEEDY_NULL;
+        }
+        FieldMetadata linkedField = field.getAssociatedFieldMetadata();
+        if (!value.isObject() || !value.asObject().has(linkedField)) {
+            // Never guess: no answer would be safe for both an Allow and a Deny.
+            throw new IllegalStateException("The row linked by '" + field.getFieldMetadata().getOutputPropertyName()
+                    + "' was not loaded, but a policy condition reads its field '"
+                    + linkedField.getOutputPropertyName() + "'");
+        }
+        return value.asObject().get(linkedField);
     }
 
     private static boolean evaluateBoolean(BooleanCondition c, ConditionContext ctx) {
@@ -98,10 +141,9 @@ public final class ConditionEvaluator {
         if (!ctx.hasRow()) {
             return SpeedyNull.SPEEDY_NULL;
         }
-        FieldMetadata fm = id.field().getMetadataForParsing();
         SpeedyEntity row = ctx.row();
-        if (row.has(fm)) {
-            return row.get(fm);
+        if (row.has(id.field().getFieldMetadata())) {
+            return valueIn(row, id.field());
         }
         return SpeedyNull.SPEEDY_NULL;
     }
