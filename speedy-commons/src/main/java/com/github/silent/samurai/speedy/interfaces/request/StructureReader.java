@@ -1,10 +1,13 @@
 package com.github.silent.samurai.speedy.interfaces.request;
 
+import com.github.silent.samurai.speedy.exceptions.NotImplementedException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.response.SpeedyResponseWriter;
+
+import java.math.BigDecimal;
 
 /// Passive, pull-based token source for request-body parsing — the read-counterpart
 /// of {@link SpeedyResponseWriter}.
@@ -75,6 +78,12 @@ public interface StructureReader extends AutoCloseable {
     /// The current scalar value token as an {@code int} (framework scalars such as
     /// {@code $page.$index} / {@code $size}).
     int intValue() throws SpeedyHttpException;
+
+    /// The current scalar value token as an exact number, for a number that belongs to no field (the
+    /// values in {@code $having}). Refuses a token that is no number.
+    default BigDecimal decimalValue() throws SpeedyHttpException {
+        throw new NotImplementedException("Numbers without a field are not supported by this format");
+    }
 
     /// The current scalar value token as a {@code boolean} (the {@code $isnull}/{@code $isnotnull}
     /// operator value).

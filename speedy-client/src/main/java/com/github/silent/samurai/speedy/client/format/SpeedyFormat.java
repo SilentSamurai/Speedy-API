@@ -39,4 +39,12 @@ public interface SpeedyFormat {
      *         if the body is not valid for this format
      */
     JsonNode read(String body);
+
+    /**
+     * Parses the response of an {@code $aggregate} request into the same tree as JSON gives. Unlike
+     * {@link #read}, it keeps every digit of the numbers, where the format allows it.
+     */
+    default JsonNode readAggregates(String body) {
+        return read(body);
+    }
 }

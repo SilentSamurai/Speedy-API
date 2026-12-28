@@ -1,5 +1,6 @@
 package com.github.silent.samurai.speedy.interfaces.request;
 
+import com.github.silent.samurai.speedy.exceptions.NotImplementedException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.MetaModel;
@@ -9,6 +10,7 @@ import com.github.silent.samurai.speedy.interfaces.response.IResponseSerializerV
 import com.github.silent.samurai.speedy.models.SpeedyCreateBody;
 import com.github.silent.samurai.speedy.models.SpeedyDeleteBody;
 import com.github.silent.samurai.speedy.models.SpeedyUpdateBody;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateQuery;
 
 /// Parses raw HTTP request body bytes into typed SpeedyBody instances.
 ///
@@ -28,6 +30,12 @@ public interface IRequestBodyParser {
     /// sorting, expands, and field selections.
     SpeedyQuery parseQuery(byte[] rawBody, MetaModel metaModel, SpeedyQuery baseQuery,
                            int maxPageSize, int defaultPageSize) throws SpeedyHttpException;
+
+    /// Parses an $aggregate body into what to group by and what to calculate.
+    default AggregateQuery parseAggregate(byte[] rawBody, EntityMetadata entity,
+                                          int maxPageSize, int defaultPageSize) throws SpeedyHttpException {
+        throw new NotImplementedException("$aggregate is not supported for " + getContentType());
+    }
 
     /// Parses a $create JSON array body into a list of SpeedyEntity instances
     /// wrapped in a SpeedyCreateBody.

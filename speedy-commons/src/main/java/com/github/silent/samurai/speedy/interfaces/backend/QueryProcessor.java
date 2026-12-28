@@ -1,5 +1,6 @@
 package com.github.silent.samurai.speedy.interfaces.backend;
 
+import com.github.silent.samurai.speedy.exceptions.NotImplementedException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
@@ -7,6 +8,8 @@ import com.github.silent.samurai.speedy.interfaces.query.QueryResult;
 import com.github.silent.samurai.speedy.interfaces.query.SpeedyQuery;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.SpeedyEntityKey;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateQuery;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateResult;
 
 import java.math.BigInteger;
 import java.util.Collection;
@@ -26,6 +29,11 @@ public interface QueryProcessor {
         List<SpeedyEntity> entities = executeMany(query);
         BigInteger totalCount = executeCount(query);
         return new QueryResult(entities, totalCount);
+    }
+
+    /// Calculates numbers over groups of rows; see {@link AggregateQuery}.
+    default AggregateResult aggregate(AggregateQuery query) throws SpeedyHttpException {
+        throw new NotImplementedException("$aggregate is not supported by this QueryProcessor");
     }
 
     boolean exists(SpeedyEntityKey entityKey) throws SpeedyHttpException;

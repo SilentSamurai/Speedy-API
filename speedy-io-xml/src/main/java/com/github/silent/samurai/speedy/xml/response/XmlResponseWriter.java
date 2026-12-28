@@ -13,6 +13,7 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -219,6 +220,15 @@ public class XmlResponseWriter implements SpeedyResponseWriter {
     @Override
     public void writeInt(long value) throws SpeedyHttpException {
         writeScalarElement(Long.toString(value));
+    }
+
+    @Override
+    public void writeDecimal(BigDecimal value) throws SpeedyHttpException {
+        if (value == null) {
+            writeNull();
+        } else {
+            writeScalarElement(value.toPlainString());
+        }
     }
 
     @Override

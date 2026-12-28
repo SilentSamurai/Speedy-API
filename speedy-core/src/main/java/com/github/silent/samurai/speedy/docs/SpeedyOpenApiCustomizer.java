@@ -74,6 +74,7 @@ public class SpeedyOpenApiCustomizer {
 
     public void generate(OpenAPI openApi) {
         Collection<EntityMetadata> allEntityMetadata = metaModel.getAllEntityMetadata();
+        OASGenerator.aggregateRequestSchemas().forEach(openApi.getComponents()::addSchemas);
 
         for (EntityMetadata entityMetadata : allEntityMetadata) {
 
@@ -103,6 +104,16 @@ public class SpeedyOpenApiCustomizer {
 
             String querypath = String.format("%s/%s/%s", SpeedyConstants.URI, entityMetadata.getName(), SpeedyEndpoint.QUERY.suffix());
             openApi.path(querypath, queryPathItem);
+
+            if (entityMetadata.isReadAllowed()) {
+                PathItem aggregatePathItem = new PathItem();
+                aggregateOperation(entityMetadata, aggregatePathItem);
+                openApi.getComponents().addSchemas(
+                        OASGenerator.getSchemaName(OASGenerator.AGGREGATE_ROW_NAME, entityMetadata),
+                        OASGenerator.aggregateRowSchema(entityMetadata));
+                openApi.path(String.format("%s/%s/%s", SpeedyConstants.URI, entityMetadata.getName(),
+                        SpeedyEndpoint.AGGREGATE.suffix()), aggregatePathItem);
+            }
 
             openApi.path(getIdentifierPath(entityMetadata), identifierPathItem);
 
@@ -297,6 +308,18 @@ public class SpeedyOpenApiCustomizer {
         ).description("successful fetch."));
         operation.responses(apiResponses);
         queryPathItem.post(operation);
+    }
+
+    private void aggregateOperation(EntityMetadata entityMetadata, PathItem aggregatePathItem) {
+        Operation operation = new Operation();
+        operation.operationId("Aggregate" + entityMetadata.getName());
+        operation.summary("Calculate numbers over groups of " + entityMetadata.getName());
+        operation.tags(List.of(entityMetadata.getName()));
+        operation.requestBody(OASGenerator.getJsonBody(OASGenerator.getSchemaRef(OASGenerator.AGGREGATE_REQUEST_NAME))
+                .description("What to group by and what to calculate"));
+        operation.responses(new ApiResponses().addApiResponse("200",
+                OASGenerator.aggregateResponse(entityMetadata).description("The groups.")));
+        aggregatePathItem.post(operation);
     }
 
     private String getIdentifierPath(EntityMetadata entityMetadata) {

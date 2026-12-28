@@ -11,5 +11,6 @@ Create CRUD and query APIs for all your JPA entities, without writing controller
 - [Getting Started](getting-started.md): dependency, configuration, first entity
 - [Request-Scoped Authorization](policy-authorization.md): access is denied by default, so read this next
 - [GET](get-operation.md) and [QUERY](query-operation.md) operations for reading,
+  [Aggregate](aggregate-operation.md) for numbers over groups of rows,
   [POST](post-operation.md), [PUT / PATCH](put-operation.md) and [DELETE](delete-operation.md) for writing
 - [Java Client](java-client.md)

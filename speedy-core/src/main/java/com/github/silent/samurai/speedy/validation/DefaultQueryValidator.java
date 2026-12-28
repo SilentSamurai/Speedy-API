@@ -67,8 +67,24 @@ public class DefaultQueryValidator {
 
     public void validateQuery(SpeedyQuery query) throws BadRequestException {
         List<String> errors = new ArrayList<>();
+        collectWhereErrors(query.getWhere(), errors);
 
-        BooleanCondition where = query.getWhere();
+        Set<String> expand = query.getExpand();
+        if (expand != null && expand.size() > maxExpandCount) {
+            errors.add("too many $expand entries: " + expand.size() + " (max " + maxExpandCount + ")");
+        }
+
+        throwIfErrors(errors);
+    }
+
+    /** The part of {@link #validateQuery} that concerns the {@code WHERE} clause. */
+    void validateWhere(BooleanCondition where) throws BadRequestException {
+        List<String> errors = new ArrayList<>();
+        collectWhereErrors(where, errors);
+        throwIfErrors(errors);
+    }
+
+    private void collectWhereErrors(BooleanCondition where, List<String> errors) {
         if (where != null) {
             Metrics metrics = new Metrics();
             walk(where, 1, metrics, errors);
@@ -80,13 +96,6 @@ public class DefaultQueryValidator {
                 errors.add("too many query conditions: " + metrics.conditionCount + " (max " + maxConditionCount + ")");
             }
         }
-
-        Set<String> expand = query.getExpand();
-        if (expand != null && expand.size() > maxExpandCount) {
-            errors.add("too many $expand entries: " + expand.size() + " (max " + maxExpandCount + ")");
-        }
-
-        throwIfErrors(errors);
     }
 
     /**

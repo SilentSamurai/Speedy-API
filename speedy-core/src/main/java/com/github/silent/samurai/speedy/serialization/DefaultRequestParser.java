@@ -15,6 +15,7 @@ import com.github.silent.samurai.speedy.models.SpeedyDeleteBody;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.SpeedyEntityKey;
 import com.github.silent.samurai.speedy.models.SpeedyUpdateBody;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateQuery;
 
 import java.util.LinkedList;
 import java.util.List;
@@ -30,6 +31,7 @@ public class DefaultRequestParser implements IRequestBodyParser {
     private final SpeedyRequestReader reader;
     private final StructureToSpeedy builder = new StructureToSpeedy();
     private final StructureToQuery queryBuilder = new StructureToQuery();
+    private final StructureToAggregate aggregateBuilder = new StructureToAggregate();
 
     public DefaultRequestParser(String contentType, SpeedyRequestReader reader) {
         this.contentType = contentType;
@@ -46,6 +48,14 @@ public class DefaultRequestParser implements IRequestBodyParser {
                                   int maxPageSize, int defaultPageSize) throws SpeedyHttpException {
         try (StructureReader r = reader.readDocument(rawBody)) {
             return queryBuilder.parse(baseQuery.getFrom(), r, maxPageSize, defaultPageSize);
+        }
+    }
+
+    @Override
+    public AggregateQuery parseAggregate(byte[] rawBody, EntityMetadata entity,
+                                         int maxPageSize, int defaultPageSize) throws SpeedyHttpException {
+        try (StructureReader r = reader.readDocument(rawBody)) {
+            return aggregateBuilder.parse(entity, r, maxPageSize, defaultPageSize);
         }
     }
 

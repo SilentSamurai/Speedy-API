@@ -10,11 +10,14 @@ import com.github.silent.samurai.speedy.interfaces.metadata.MetaModel;
 import com.github.silent.samurai.speedy.interfaces.response.SpeedyResponseWriter;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.models.*;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateRow;
 import jakarta.servlet.http.HttpServletResponse;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Map;
 
 /// Format-agnostic {@link IResponseSerializerV2}: owns the envelope composition for every
 /// response type (paging metadata, batch succeeded/failed, error fields, the metamodel
@@ -97,6 +100,58 @@ public class DefaultResponseSerializer implements IResponseSerializerV2 {
     }
 
     @Override
+    public void writeAggregate(SpeedyAggregateResponse response, HttpServletResponse httpResponse) throws SpeedyHttpException {
+        SpeedyResponseWriter w = writer;
+        w.startObject();
+        w.field("payload");
+        w.startArray();
+        for (AggregateRow row : response.result().rows()) {
+            w.startObject();
+            w.field("group");
+            writeGroup(row.group(), w);
+            w.field("totals");
+            w.startObject();
+            for (Map.Entry<String, BigDecimal> total : row.totals().entrySet()) {
+                w.field(total.getKey());
+                w.writeDecimal(total.getValue());
+            }
+            w.endObject();
+            w.endObject();
+        }
+        w.endArray();
+        w.field("pageIndex");
+        w.writeInt(response.page().getPageNo());
+        w.field("pageSize");
+        w.writeInt(response.result().rows().size());
+        w.field("totalCount");
+        w.writeInt(response.result().totalCount().longValue());
+        w.field("totalPages");
+        w.writeInt(totalPages(response.result().totalCount(), response.page().getPageSize()));
+        w.endObject();
+        w.finish(httpResponse, response.getStatus(), response.getHeaders(), wireContentType);
+    }
+
+    /// Writes only the fields the group has, unlike an entity, whose missing fields are written as null.
+    private void writeGroup(SpeedyEntity group, SpeedyResponseWriter w) throws SpeedyHttpException {
+        w.startObject();
+        for (FieldMetadata field : group.getMetadata().getAllFields()) {
+            if (!group.has(field)) {
+                continue;
+            }
+            w.field(field);
+            SpeedyValue value = group.get(field);
+            if (value.isObject()) {
+                writeGroup(value.asObject(), w);
+            } else if (value.isNull()) {
+                w.writeNull();
+            } else {
+                w.writeLeaf(field.getValueType(), value);
+            }
+        }
+        w.endObject();
+    }
+
+    @Override
     public void writeError(SpeedyErrorResponse response, HttpServletResponse httpResponse) throws SpeedyHttpException {
         SpeedyResponseWriter w = writer;
         w.reset(); // discard any partial document if a prior write failed mid-stream
@@ -133,12 +188,14 @@ public class DefaultResponseSerializer implements IResponseSerializerV2 {
     }
 
     private int calculateTotalPages(SpeedyEntityResponse response) {
-        int requestedPageSize = response.getRequestedPageSize();
+        return totalPages(response.getTotalCount(), response.getRequestedPageSize());
+    }
+
+    private static int totalPages(BigInteger totalCount, int requestedPageSize) {
         if (requestedPageSize <= 0) {
             return 1;
         }
-        long totalCount = response.getTotalCount().longValue();
-        return (int) Math.ceil((double) totalCount / requestedPageSize);
+        return (int) Math.ceil((double) totalCount.longValue() / requestedPageSize);
     }
 
     private void writeMetaModel(MetaModel metaModel, SpeedyResponseWriter w) throws SpeedyHttpException {

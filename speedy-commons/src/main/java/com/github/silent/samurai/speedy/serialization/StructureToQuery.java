@@ -97,7 +97,7 @@ public class StructureToQuery {
     /// Reads a condition object (the cursor is positioned on its opening token). Returns a
     /// logical group when the sole key is {@code $or}/{@code $and}, otherwise an {@code AND}
     /// of the field conditions in the object.
-    private BooleanCondition parseBoolean(ConditionFactory cf, StructureReader r) throws SpeedyHttpException {
+    BooleanCondition parseBoolean(ConditionFactory cf, StructureReader r) throws SpeedyHttpException {
         String first = r.nextKey();
         if (first == null) {
             return new BooleanConditionImpl(ConditionOperator.AND);
@@ -344,7 +344,7 @@ public class StructureToQuery {
         }
     }
 
-    private void buildPaging(SpeedyQueryImpl query, StructureReader r) throws SpeedyHttpException {
+    void buildPaging(SpeedyQueryImpl query, StructureReader r) throws SpeedyHttpException {
         if (r.currentKind() != Kind.OBJECT) {
             throw new BadRequestException("$page must be an object with $index and/or $size");
         }

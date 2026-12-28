@@ -311,6 +311,37 @@ class PolicyEngineTest {
         assertEquals(List.of(), paths(engine.rowConditionFields(product, PermissionType.DELETE)));
     }
 
+    /// For a query that applies {@link PolicyEngine#rowVisibilityConditions}: the rows it sees are those a
+    /// conditional Allow grants with all their fields, but also those a conditional Deny hides the fields of.
+    @Test
+    void readableOnVisibleRows_countsConditionalRulesOnWholeRows() throws NotFoundException {
+        EntityMetadata employee = employeeMetadata();
+        Map<String, Object> own = Map.of("ownerId", "u1");
+        SpeedyPolicy allowOwn = conditional(PolicyEffect.ALLOW, PermissionType.READ, "Employee.*", own);
+        SpeedyPolicy denyOwn = conditional(PolicyEffect.DENY, PermissionType.READ, "Employee.*", own);
+        SpeedyPolicy allowOwnSalary = conditional(PolicyEffect.ALLOW, PermissionType.READ, "Employee.salary", own);
+        SpeedyPolicy updateOwn = conditional(PolicyEffect.ALLOW, PermissionType.UPDATE, "Employee.*", own);
+        SpeedyPolicy denySalary = new SpeedyPolicy("no-salary", PolicyEffect.DENY, Set.of(PermissionType.READ),
+                "Employee.salary", List.of());
+
+        assertReadableOnVisibleRows(employee, List.of("id", "salary"), PolicyEffect.DENY, allowOwn);
+        assertReadableOnVisibleRows(employee, List.of("id"), PolicyEffect.DENY, allowOwn, denySalary);
+        assertReadableOnVisibleRows(employee, List.of("id"), PolicyEffect.DENY, allowOwn, denyOwn);
+        assertReadableOnVisibleRows(employee, List.of("id"), PolicyEffect.ALLOW, denyOwn);
+        assertReadableOnVisibleRows(employee, List.of(), PolicyEffect.DENY, allowOwnSalary);
+        assertReadableOnVisibleRows(employee, List.of(), PolicyEffect.DENY, updateOwn);
+        assertReadableOnVisibleRows(employee, List.of("id", "salary"), PolicyEffect.ALLOW);
+    }
+
+    private static void assertReadableOnVisibleRows(EntityMetadata entity, List<String> expected, PolicyEffect byDefault,
+                                                    SpeedyPolicy... rules) throws NotFoundException {
+        PolicyEngine engine = engineOf(byDefault, rules);
+        for (String field : List.of("id", "salary")) {
+            assertEquals(expected.contains(field) ? PolicyEffect.ALLOW : PolicyEffect.DENY,
+                    engine.isReadableOnVisibleRows(entity.getField(field)), field + " " + List.of(rules));
+        }
+    }
+
     private static List<String> paths(List<QueryField> fields) {
         return fields.stream()
                 .map(field -> field.getFieldMetadata().getOutputPropertyName()

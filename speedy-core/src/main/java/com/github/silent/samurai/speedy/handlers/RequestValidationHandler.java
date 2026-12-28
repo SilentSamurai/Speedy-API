@@ -11,6 +11,7 @@ import com.github.silent.samurai.speedy.models.SpeedyCreateBody;
 import com.github.silent.samurai.speedy.models.SpeedyDeleteBody;
 import com.github.silent.samurai.speedy.models.SpeedyEntityKey;
 import com.github.silent.samurai.speedy.models.SpeedyUpdateBody;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateQuery;
 import com.github.silent.samurai.speedy.parser.SpeedyUriContext;
 import com.github.silent.samurai.speedy.validation.ValidationProcessor;
 
@@ -27,6 +28,7 @@ public class RequestValidationHandler implements Handler {
     private static final Set<SpeedyRequestType> SUPPORTED_REQUESTS = EnumSet.of(
             SpeedyRequestType.GET_LIST,
             SpeedyRequestType.QUERY,
+            SpeedyRequestType.AGGREGATE,
             SpeedyRequestType.CREATE,
             SpeedyRequestType.UPDATE,
             SpeedyRequestType.REPLACE,
@@ -48,6 +50,7 @@ public class RequestValidationHandler implements Handler {
             case GET_LIST -> validateQuery(context,
                     context.get(SpeedyUriContext.class).getParsedQuery());
             case QUERY -> validateQuery(context, (SpeedyQuery) context.get(SpeedyBody.class));
+            case AGGREGATE -> validationProcessor.validateAggregateRequest((AggregateQuery) context.get(SpeedyBody.class));
             case CREATE -> {
                 SpeedyCreateBody body = (SpeedyCreateBody) context.get(SpeedyBody.class);
                 EntityMetadata entityMetadata = entityMetadata(context);

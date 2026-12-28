@@ -39,7 +39,7 @@ SpeedyFactory.processReqV2()
 ├── 5. engine.selectSerializer(ctx)     — SerializerSelectionHandler
 ├── 6. engine.selectBodyParser(ctx)     — ParserSelectionHandler
 ├── 7. switch (type)                    — SINGLE dispatch: operations with a body parse it, then run their chain
-│      GET_LIST, QUERY, CREATE, UPDATE (PATCH), REPLACE (PUT), DELETE, METADATA
+│      GET_LIST, QUERY, AGGREGATE, CREATE, UPDATE (PATCH), REPLACE (PUT), DELETE, METADATA
 └── 8. serializer.write(resp, response) — write the response directly (not via a handler)
 ```
 
@@ -49,6 +49,7 @@ The operation chains, without the no-op `HeadHandler` and `TailHandler` at eithe
 |----------|--------------------|
 | GET      | `SpeedyActionCheckHandler` → `ReadQueryPolicyHandler` → `RequestValidationHandler` → `GetHandler` → `ConditionalGetHandler` → `ReadFieldFilterHandler` |
 | QUERY    | `SpeedyActionCheckHandler` → `ReadQueryPolicyHandler` → `RequestValidationHandler` → `QueryHandler` → `ReadFieldFilterHandler` |
+| AGGREGATE | `SpeedyActionCheckHandler` → `AggregatePolicyHandler` → `RequestValidationHandler` → `AggregateHandler` |
 | CREATE   | `SpeedyActionCheckHandler` → `CreateRequestPolicyHandler` → `IsBulkEnableCheckHandler` → `AbsentInDbCheckHandler` → `EtagStampHandler` → `CreatePreEventHandler` → `RequestValidationHandler` → `CreateHandler` → `WriteEtagHandler` |
 | UPDATE   | `SpeedyActionCheckHandler` → `WriteRequestPolicyHandler` → `IsBulkEnableCheckHandler` → `ExistsInDbCheckHandler` → `UpdateAuthorizationPreflight` → `PreconditionCheckHandler` → `EtagStampHandler` → `UpdatePreEventHandler` → `RequestValidationHandler` → `UpdateHandler` → `WriteEtagHandler` → `ReadFieldFilterHandler` |
 | REPLACE  | As UPDATE, with `ReplaceHandler` and the `REPLACE` permission |
@@ -58,6 +59,10 @@ The operation chains, without the no-op `HeadHandler` and `TailHandler` at eithe
 **The order is a security property.** Nothing may tell a caller about stored rows before the checks that decide whether
 the caller may know: static gate, then request policy, then database lookups. A write that returns the row is also a
 read, so its chain ends with `ReadFieldFilterHandler`.
+
+**A group has no rows to filter.** What a number was calculated from cannot be told afterwards, so `$aggregate` decides
+everything in `AggregatePolicyHandler`, before the query. Row rules reach a query only through `ReadPolicy`, which combines
+them with the caller's filter by AND, also if that filter starts with `$or`.
 
 **Rows go to the policy through `PolicyRows`.** A row holds only the key of what it links to. `PolicyRows` adds the linked
 rows that rules test, always from the database, because in a create request the caller could make them up. Handlers that
@@ -69,11 +74,12 @@ decide about rows must use it instead of handing the plain row to `PolicyEngine.
 |------------------------------------|--------------|
 | `UriParserHandler`                 | Parses the request URI via `SpeedyUriContext` into the target `EntityMetadata` and a `SpeedyQuery`. |
 | `RequestParserHandler`             | Reads the HTTP method (HEAD counts as GET), headers and raw body, enforcing the body size limit. |
-| `OperationResolverHandler`         | Maps HTTP method + URI suffix (`$query`, `$create`, `$update`, `$delete`, `$metadata`) to a `SpeedyRequestType`. |
+| `OperationResolverHandler`         | Maps HTTP method + URI suffix (`$query`, `$aggregate`, `$create`, `$update`, `$delete`, `$metadata`) to a `SpeedyRequestType`. |
 | `ParserSelectionHandler` / `SerializerSelectionHandler` | Select the wire format from `Content-Type` / `Accept` via `ContentNegotiationManager`. |
-| `{Query,Create,Update,Delete}BodyParserHandler` | Parse the body into the matching `SpeedyBody`. No database access and no authorization here. |
+| `{Query,Aggregate,Create,Update,Delete}BodyParserHandler` | Parse the body into the matching `SpeedyBody`. No database access and no authorization here. |
 | `SpeedyActionCheckHandler`         | Static `@SpeedyAction` gate, parameterized by `PermissionType`. |
 | `ReadQueryPolicyHandler`           | Read policy before the query runs: entity gate, fields used in filters and sorting, injected row conditions. |
+| `AggregatePolicyHandler`           | Read policy for `$aggregate`: entity gate, all fields used, injected row conditions. |
 | `ReadFieldFilterHandler`           | Read policy on the response: drops fields the caller may not read. |
 | `CreateRequestPolicyHandler`       | Entity and field policy for the submitted values, and for the stored rows they link to if a rule tests one (`category.name`). |
 | `WriteRequestPolicyHandler`        | Policy for PATCH/PUT/DELETE that needs no row. |
@@ -86,6 +92,7 @@ decide about rows must use it instead of handing the plain row to `PolicyEngine.
 | `{Create,Update,Delete}PreEventHandler` | Fire the `PRE_*` events. |
 | `RequestValidationHandler`         | Default and custom validation. |
 | `GetHandler`, `QueryHandler`       | Run the query, or the count query. |
+| `AggregateHandler`                 | Runs an `AggregateQuery` and returns its groups. |
 | `CreateHandler`, `UpdateHandler`, `ReplaceHandler`, `DeleteHandler` | Write all items in one transaction and fire the `POST_*` events. |
 | `MetadataHandler`                  | Returns the metamodel for `$metadata`. |
 
@@ -123,10 +130,12 @@ Two more extension points are found through `ServiceLoader`: `QueryProcessorFact
 - **`SpeedyBackend`** (commons) — the port a backend implements: `RowReader`, `RowWriter`, `BackendSession`
 - **`JooqBackend`** — the jOOQ implementation, including batched inserts, generated-key read-back, and the conditional
   writes behind `If-Match`. Always bind values: jOOQ and drivers quote the SQL of a failed statement in exceptions
-- **`JooqQueryBuilder`** — translates the `SpeedyQuery` condition tree into jOOQ `Condition`s with automatic JOINs for
-  associations
+- **`JooqConditions`** — translates the condition tree into jOOQ `Condition`s with automatic JOINs for associations
+- **`JooqQueryBuilder`** — the statement for a `SpeedyQuery`, which returns rows
+- **`JooqAggregateBuilder`** — the statement for an `AggregateQuery`, which returns groups. Its columns are read by position
 - **`JooqPkQueryBuilder`** — primary key lookups and conditions
-- **`dialect/`** — everything database-specific: identifier case, column types, comparisons, error codes, `RETURNING`
+- **`dialect/`** — everything database-specific: identifier case, column types, comparisons, cutting dates to a period,
+  error codes, `RETURNING`
 
 ### REST API Endpoints
 
@@ -137,6 +146,7 @@ Base path: `/speedy/v1/{EntityName}`
 | `GET`         | `/{Entity}`         | List entities with URL query params                                                          |
 | `GET`         | `/$metadata`        | Returns full metamodel as JSON                                                               |
 | `POST`        | `/{Entity}/$query`  | Advanced query with JSON body (`$from`, `$where`, `$orderBy`, `$page`, `$expand`, `$select`) |
+| `POST`        | `/{Entity}/$aggregate` | Numbers over groups of rows (`$where`, `$groupBy`, `$aggregate`, `$having`, `$orderBy`, `$page`) |
 | `POST`        | `/{Entity}/$create` | Bulk create from JSON array                                                                  |
 | `PATCH`       | `/{Entity}/$update` | Partial update by PK in body                                                                 |
 | `PUT`         | `/{Entity}/$update` | Full replace by PK in body; omitted nullable fields are reset                                |

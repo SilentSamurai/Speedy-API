@@ -43,6 +43,7 @@ public class DefaultSpeedyEngine implements SpeedyEngine {
     private final List<Handler> headerChain;
     private final List<Handler> operationChain;
     private final List<Handler> queryBodyChain;
+    private final List<Handler> aggregateBodyChain;
     private final List<Handler> createBodyChain;
     private final List<Handler> updateBodyChain;
     private final List<Handler> deleteBodyChain;
@@ -50,6 +51,7 @@ public class DefaultSpeedyEngine implements SpeedyEngine {
     private final List<Handler> serializerSelectionChain;
     private final List<Handler> getChain;
     private final List<Handler> queryChain;
+    private final List<Handler> aggregateChain;
     private final List<Handler> createChain;
     private final List<Handler> updateChain;
     private final List<Handler> replaceChain;
@@ -101,6 +103,11 @@ public class DefaultSpeedyEngine implements SpeedyEngine {
                 new QueryBodyParserHandler(),
                 new TailHandler()
         );
+        aggregateBodyChain = List.of(
+                new HeadHandler(),
+                new AggregateBodyParserHandler(),
+                new TailHandler()
+        );
         createBodyChain = List.of(
                 new HeadHandler(),
                 new CreateBodyParserHandler(),
@@ -146,6 +153,14 @@ public class DefaultSpeedyEngine implements SpeedyEngine {
                 new RequestValidationHandler(SpeedyRequestType.QUERY),
                 new QueryHandler(),
                 new ReadFieldFilterHandler(),
+                new TailHandler()
+        );
+        aggregateChain = List.of(
+                new HeadHandler(),
+                new SpeedyActionCheckHandler(PermissionType.READ),
+                new AggregatePolicyHandler(),
+                new RequestValidationHandler(SpeedyRequestType.AGGREGATE),
+                new AggregateHandler(),
                 new TailHandler()
         );
         createChain = List.of(
@@ -286,6 +301,12 @@ public class DefaultSpeedyEngine implements SpeedyEngine {
     }
 
     @Override
+    public SpeedyBody parseAggregateBody(SpeedyContext ctx) throws SpeedyHttpException {
+        run(aggregateBodyChain, ctx);
+        return ctx.get(SpeedyBody.class);
+    }
+
+    @Override
     public SpeedyBody parseCreateBody(SpeedyContext ctx) throws SpeedyHttpException {
         run(createBodyChain, ctx);
         return ctx.get(SpeedyBody.class);
@@ -312,6 +333,12 @@ public class DefaultSpeedyEngine implements SpeedyEngine {
     @Override
     public SpeedyResponse query(SpeedyContext ctx) throws SpeedyHttpException {
         run(queryChain, ctx);
+        return ctx.get(SpeedyResponse.class);
+    }
+
+    @Override
+    public SpeedyResponse aggregate(SpeedyContext ctx) throws SpeedyHttpException {
+        run(aggregateChain, ctx);
         return ctx.get(SpeedyResponse.class);
     }
 

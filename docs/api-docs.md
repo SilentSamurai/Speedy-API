@@ -42,6 +42,7 @@ These operations are documented for each entity:
 
 - `POST /{Entity}/$create` to create resources
 - `POST /{Entity}/$query` to filter, sort and page, see [QUERY Operations](query-operation.md)
+- `POST /{Entity}/$aggregate` for counts, sums and averages per group, see [Aggregate Operations](aggregate-operation.md)
 - `GET` by primary key, see [GET Operations](get-operation.md)
 - `PATCH /{Entity}/$update` to update a resource, and `PUT` on the same path to replace it
 - `DELETE /{Entity}/$delete` to delete by primary key

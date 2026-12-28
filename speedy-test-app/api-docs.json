@@ -60,6 +60,62 @@
         }
       }
     },
+    "/speedy/v1/AliasedCategoryRefEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "AliasedCategoryRefEntity"
+        ],
+        "summary": "Calculate numbers over groups of AliasedCategoryRefEntity",
+        "operationId": "AggregateAliasedCategoryRefEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "AliasedCategoryRefEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AliasedCategoryRefEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/AliasedCategoryRefEntity/$create": {
       "post": {
         "tags": [
@@ -359,6 +415,62 @@
         }
       }
     },
+    "/speedy/v1/AnnotatedPerson/$aggregate": {
+      "post": {
+        "tags": [
+          "AnnotatedPerson"
+        ],
+        "summary": "Calculate numbers over groups of AnnotatedPerson",
+        "operationId": "AggregateAnnotatedPerson",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "AnnotatedPersonAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AnnotatedPersonAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/AnnotatedPerson/$create": {
       "post": {
         "tags": [
@@ -647,6 +759,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/Article/$aggregate": {
+      "post": {
+        "tags": [
+          "Article"
+        ],
+        "summary": "Calculate numbers over groups of Article",
+        "operationId": "AggregateArticle",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "ArticleAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ArticleAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -958,6 +1126,62 @@
         }
       }
     },
+    "/speedy/v1/AutoGenAutoEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "AutoGenAutoEntity"
+        ],
+        "summary": "Calculate numbers over groups of AutoGenAutoEntity",
+        "operationId": "AggregateAutoGenAutoEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "AutoGenAutoEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AutoGenAutoEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/AutoGenAutoEntity/$create": {
       "post": {
         "tags": [
@@ -1247,6 +1471,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/AutoGenIdentityEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "AutoGenIdentityEntity"
+        ],
+        "summary": "Calculate numbers over groups of AutoGenIdentityEntity",
+        "operationId": "AggregateAutoGenIdentityEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "AutoGenIdentityEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AutoGenIdentityEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -1557,6 +1837,62 @@
         }
       }
     },
+    "/speedy/v1/BulkCreateOnlyEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "BulkCreateOnlyEntity"
+        ],
+        "summary": "Calculate numbers over groups of BulkCreateOnlyEntity",
+        "operationId": "AggregateBulkCreateOnlyEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "BulkCreateOnlyEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BulkCreateOnlyEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/BulkCreateOnlyEntity/$create": {
       "post": {
         "tags": [
@@ -1845,6 +2181,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/BulkDisabledEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "BulkDisabledEntity"
+        ],
+        "summary": "Calculate numbers over groups of BulkDisabledEntity",
+        "operationId": "AggregateBulkDisabledEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "BulkDisabledEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BulkDisabledEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -2155,6 +2547,62 @@
         }
       }
     },
+    "/speedy/v1/Category/$aggregate": {
+      "post": {
+        "tags": [
+          "Category"
+        ],
+        "summary": "Calculate numbers over groups of Category",
+        "operationId": "AggregateCategory",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "CategoryAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CategoryAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/Category/$create": {
       "post": {
         "tags": [
@@ -2443,6 +2891,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/Company/$aggregate": {
+      "post": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Calculate numbers over groups of Company",
+        "operationId": "AggregateCompany",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "CompanyAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CompanyAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -2753,6 +3257,62 @@
         }
       }
     },
+    "/speedy/v1/Currency/$aggregate": {
+      "post": {
+        "tags": [
+          "Currency"
+        ],
+        "summary": "Calculate numbers over groups of Currency",
+        "operationId": "AggregateCurrency",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "CurrencyAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CurrencyAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/Currency/$create": {
       "post": {
         "tags": [
@@ -3041,6 +3601,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/CustomTypeEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "CustomTypeEntity"
+        ],
+        "summary": "Calculate numbers over groups of CustomTypeEntity",
+        "operationId": "AggregateCustomTypeEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "CustomTypeEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CustomTypeEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -3351,6 +3967,62 @@
         }
       }
     },
+    "/speedy/v1/Customer/$aggregate": {
+      "post": {
+        "tags": [
+          "Customer"
+        ],
+        "summary": "Calculate numbers over groups of Customer",
+        "operationId": "AggregateCustomer",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "CustomerAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CustomerAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/Customer/$create": {
       "post": {
         "tags": [
@@ -3639,6 +4311,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/Document/$aggregate": {
+      "post": {
+        "tags": [
+          "Document"
+        ],
+        "summary": "Calculate numbers over groups of Document",
+        "operationId": "AggregateDocument",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "DocumentAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DocumentAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -3949,6 +4677,62 @@
         }
       }
     },
+    "/speedy/v1/Employee/$aggregate": {
+      "post": {
+        "tags": [
+          "Employee"
+        ],
+        "summary": "Calculate numbers over groups of Employee",
+        "operationId": "AggregateEmployee",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "EmployeeAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EmployeeAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/Employee/$create": {
       "post": {
         "tags": [
@@ -4237,6 +5021,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/EntityWithIgnoredField/$aggregate": {
+      "post": {
+        "tags": [
+          "EntityWithIgnoredField"
+        ],
+        "summary": "Calculate numbers over groups of EntityWithIgnoredField",
+        "operationId": "AggregateEntityWithIgnoredField",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "EntityWithIgnoredFieldAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EntityWithIgnoredFieldAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -4547,6 +5387,62 @@
         }
       }
     },
+    "/speedy/v1/ExchangeRate/$aggregate": {
+      "post": {
+        "tags": [
+          "ExchangeRate"
+        ],
+        "summary": "Calculate numbers over groups of ExchangeRate",
+        "operationId": "AggregateExchangeRate",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "ExchangeRateAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ExchangeRateAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/ExchangeRate/$create": {
       "post": {
         "tags": [
@@ -4835,6 +5731,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/FkNullEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "FkNullEntity"
+        ],
+        "summary": "Calculate numbers over groups of FkNullEntity",
+        "operationId": "AggregateFkNullEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "FkNullEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FkNullEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -5145,6 +6097,62 @@
         }
       }
     },
+    "/speedy/v1/Inventory/$aggregate": {
+      "post": {
+        "tags": [
+          "Inventory"
+        ],
+        "summary": "Calculate numbers over groups of Inventory",
+        "operationId": "AggregateInventory",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "InventoryAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InventoryAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/Inventory/$create": {
       "post": {
         "tags": [
@@ -5433,6 +6441,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/Invoice/$aggregate": {
+      "post": {
+        "tags": [
+          "Invoice"
+        ],
+        "summary": "Calculate numbers over groups of Invoice",
+        "operationId": "AggregateInvoice",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "InvoiceAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InvoiceAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -5743,6 +6807,62 @@
         }
       }
     },
+    "/speedy/v1/JsonPropertyEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "JsonPropertyEntity"
+        ],
+        "summary": "Calculate numbers over groups of JsonPropertyEntity",
+        "operationId": "AggregateJsonPropertyEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "JsonPropertyEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/JsonPropertyEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/JsonPropertyEntity/$create": {
       "post": {
         "tags": [
@@ -6031,6 +7151,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/ManyToManyEntityA/$aggregate": {
+      "post": {
+        "tags": [
+          "ManyToManyEntityA"
+        ],
+        "summary": "Calculate numbers over groups of ManyToManyEntityA",
+        "operationId": "AggregateManyToManyEntityA",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "ManyToManyEntityAAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ManyToManyEntityAAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -6341,6 +7517,62 @@
         }
       }
     },
+    "/speedy/v1/ManyToManyEntityB/$aggregate": {
+      "post": {
+        "tags": [
+          "ManyToManyEntityB"
+        ],
+        "summary": "Calculate numbers over groups of ManyToManyEntityB",
+        "operationId": "AggregateManyToManyEntityB",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "ManyToManyEntityBAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ManyToManyEntityBAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/ManyToManyEntityB/$create": {
       "post": {
         "tags": [
@@ -6629,6 +7861,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/Note/$aggregate": {
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "summary": "Calculate numbers over groups of Note",
+        "operationId": "AggregateNote",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "NoteAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/NoteAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -6948,6 +8236,62 @@
         }
       }
     },
+    "/speedy/v1/Order/$aggregate": {
+      "post": {
+        "tags": [
+          "Order"
+        ],
+        "summary": "Calculate numbers over groups of Order",
+        "operationId": "AggregateOrder",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "OrderAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/Order/$create": {
       "post": {
         "tags": [
@@ -7236,6 +8580,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/OrderAudit/$aggregate": {
+      "post": {
+        "tags": [
+          "OrderAudit"
+        ],
+        "summary": "Calculate numbers over groups of OrderAudit",
+        "operationId": "AggregateOrderAudit",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "OrderAuditAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderAuditAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -7546,6 +8946,62 @@
         }
       }
     },
+    "/speedy/v1/OrderShipment/$aggregate": {
+      "post": {
+        "tags": [
+          "OrderShipment"
+        ],
+        "summary": "Calculate numbers over groups of OrderShipment",
+        "operationId": "AggregateOrderShipment",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "OrderShipmentAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderShipmentAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/OrderShipment/$create": {
       "post": {
         "tags": [
@@ -7834,6 +9290,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/PkUuidTest/$aggregate": {
+      "post": {
+        "tags": [
+          "PkUuidTest"
+        ],
+        "summary": "Calculate numbers over groups of PkUuidTest",
+        "operationId": "AggregatePkUuidTest",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "PkUuidTestAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PkUuidTestAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -8153,6 +9665,62 @@
         }
       }
     },
+    "/speedy/v1/PriceHistory/$aggregate": {
+      "post": {
+        "tags": [
+          "PriceHistory"
+        ],
+        "summary": "Calculate numbers over groups of PriceHistory",
+        "operationId": "AggregatePriceHistory",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "PriceHistoryAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PriceHistoryAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/PriceHistory/$create": {
       "post": {
         "tags": [
@@ -8441,6 +10009,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/Procurement/$aggregate": {
+      "post": {
+        "tags": [
+          "Procurement"
+        ],
+        "summary": "Calculate numbers over groups of Procurement",
+        "operationId": "AggregateProcurement",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "ProcurementAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProcurementAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -8751,6 +10375,62 @@
         }
       }
     },
+    "/speedy/v1/Product/$aggregate": {
+      "post": {
+        "tags": [
+          "Product"
+        ],
+        "summary": "Calculate numbers over groups of Product",
+        "operationId": "AggregateProduct",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "ProductAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProductAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/Product/$create": {
       "post": {
         "tags": [
@@ -9039,6 +10719,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/RenamedScalarFkEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "RenamedScalarFkEntity"
+        ],
+        "summary": "Calculate numbers over groups of RenamedScalarFkEntity",
+        "operationId": "AggregateRenamedScalarFkEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "RenamedScalarFkEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RenamedScalarFkEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -9349,6 +11085,62 @@
         }
       }
     },
+    "/speedy/v1/ScalarFkEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "ScalarFkEntity"
+        ],
+        "summary": "Calculate numbers over groups of ScalarFkEntity",
+        "operationId": "AggregateScalarFkEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "ScalarFkEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ScalarFkEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/ScalarFkEntity/$create": {
       "post": {
         "tags": [
@@ -9637,6 +11429,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/SensitiveClassEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "SensitiveClassEntity"
+        ],
+        "summary": "Calculate numbers over groups of SensitiveClassEntity",
+        "operationId": "AggregateSensitiveClassEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "SensitiveClassEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SensitiveClassEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -9947,6 +11795,62 @@
         }
       }
     },
+    "/speedy/v1/SensitiveFkEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "SensitiveFkEntity"
+        ],
+        "summary": "Calculate numbers over groups of SensitiveFkEntity",
+        "operationId": "AggregateSensitiveFkEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "SensitiveFkEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SensitiveFkEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/SensitiveFkEntity/$create": {
       "post": {
         "tags": [
@@ -10235,6 +12139,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/SensitiveTestEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "SensitiveTestEntity"
+        ],
+        "summary": "Calculate numbers over groups of SensitiveTestEntity",
+        "operationId": "AggregateSensitiveTestEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "SensitiveTestEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SensitiveTestEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -10554,6 +12514,62 @@
         }
       }
     },
+    "/speedy/v1/SensorReading/$aggregate": {
+      "post": {
+        "tags": [
+          "SensorReading"
+        ],
+        "summary": "Calculate numbers over groups of SensorReading",
+        "operationId": "AggregateSensorReading",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "SensorReadingAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SensorReadingAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/SensorReading/$create": {
       "post": {
         "tags": [
@@ -10842,6 +12858,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/SuffixedFkEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "SuffixedFkEntity"
+        ],
+        "summary": "Calculate numbers over groups of SuffixedFkEntity",
+        "operationId": "AggregateSuffixedFkEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "SuffixedFkEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SuffixedFkEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -11152,6 +13224,62 @@
         }
       }
     },
+    "/speedy/v1/Supplier/$aggregate": {
+      "post": {
+        "tags": [
+          "Supplier"
+        ],
+        "summary": "Calculate numbers over groups of Supplier",
+        "operationId": "AggregateSupplier",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "SupplierAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SupplierAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/Supplier/$create": {
       "post": {
         "tags": [
@@ -11451,6 +13579,62 @@
         }
       }
     },
+    "/speedy/v1/Task/$aggregate": {
+      "post": {
+        "tags": [
+          "Task"
+        ],
+        "summary": "Calculate numbers over groups of Task",
+        "operationId": "AggregateTask",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "TaskAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TaskAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/Task/$create": {
       "post": {
         "tags": [
@@ -11739,6 +13923,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/TypeOverrideEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "TypeOverrideEntity"
+        ],
+        "summary": "Calculate numbers over groups of TypeOverrideEntity",
+        "operationId": "AggregateTypeOverrideEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "TypeOverrideEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TypeOverrideEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -12068,6 +14308,62 @@
         }
       }
     },
+    "/speedy/v1/TypedCompositeKeyEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "TypedCompositeKeyEntity"
+        ],
+        "summary": "Calculate numbers over groups of TypedCompositeKeyEntity",
+        "operationId": "AggregateTypedCompositeKeyEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "TypedCompositeKeyEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TypedCompositeKeyEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/TypedCompositeKeyEntity/$create": {
       "post": {
         "tags": [
@@ -12356,6 +14652,62 @@
                       "format": "int64"
                     },
                     "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/User/$aggregate": {
+      "post": {
+        "tags": [
+          "User"
+        ],
+        "summary": "Calculate numbers over groups of User",
+        "operationId": "AggregateUser",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "UserAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UserAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
                       "type": "integer",
                       "format": "int64"
                     }
@@ -12666,6 +15018,62 @@
         }
       }
     },
+    "/speedy/v1/ValueTestEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "ValueTestEntity"
+        ],
+        "summary": "Calculate numbers over groups of ValueTestEntity",
+        "operationId": "AggregateValueTestEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "ValueTestEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ValueTestEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/ValueTestEntity/$create": {
       "post": {
         "tags": [
@@ -12965,6 +15373,62 @@
         }
       }
     },
+    "/speedy/v1/VirtualEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "VirtualEntity"
+        ],
+        "summary": "Calculate numbers over groups of VirtualEntity",
+        "operationId": "AggregateVirtualEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "VirtualEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VirtualEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/VirtualEntity/$query": {
       "post": {
         "tags": [
@@ -13016,6 +15480,104 @@
   },
   "components": {
     "schemas": {
+      "AggregateGroupBy": {
+        "required": [
+          "field"
+        ],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Field to group by. May belong to a linked entity, as in category.name."
+          },
+          "unit": {
+            "type": "string",
+            "description": "For a date: the period to group by.",
+            "enum": [
+              "hour",
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year"
+            ]
+          }
+        }
+      },
+      "AggregateRequest": {
+        "required": [
+          "aggregate"
+        ],
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Which rows to look at, as in $query."
+          },
+          "groupBy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AggregateGroupBy"
+            }
+          },
+          "aggregate": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AggregateValue"
+            },
+            "description": "The numbers to calculate, each under a name of your choice."
+          },
+          "having": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Which groups to return, by the names in aggregate."
+          },
+          "orderBy": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SortDirection"
+            },
+            "description": "Sort by fields in groupBy or names in aggregate."
+          },
+          "page": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "size": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          }
+        }
+      },
+      "AggregateValue": {
+        "required": [
+          "function"
+        ],
+        "type": "object",
+        "properties": {
+          "function": {
+            "type": "string",
+            "enum": [
+              "count",
+              "countDistinct",
+              "sum",
+              "avg",
+              "min",
+              "max"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "description": "Field to calculate with. Only count works without one."
+          }
+        }
+      },
       "AliasedCategoryRefEntity": {
         "type": "object",
         "properties": {
@@ -13024,6 +15586,20 @@
           },
           "cat": {
             "$ref": "#/components/schemas/Category"
+          }
+        }
+      },
+      "AliasedCategoryRefEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/AliasedCategoryRefEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -13098,6 +15674,20 @@
           }
         }
       },
+      "AnnotatedPersonAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/AnnotatedPerson"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "AnnotatedPersonKey": {
         "required": [
           "id"
@@ -13123,6 +15713,20 @@
           }
         }
       },
+      "ArticleAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Article"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "ArticleKey": {
         "required": [
           "id"
@@ -13143,6 +15747,20 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "AutoGenAutoEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/AutoGenAutoEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -13170,6 +15788,20 @@
           }
         }
       },
+      "AutoGenIdentityEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/AutoGenIdentityEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "AutoGenIdentityEntityKey": {
         "required": [
           "id"
@@ -13190,6 +15822,20 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "BulkCreateOnlyEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/BulkCreateOnlyEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -13215,6 +15861,20 @@
           }
         }
       },
+      "BulkDisabledEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/BulkDisabledEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "BulkDisabledEntityKey": {
         "required": [
           "id"
@@ -13234,6 +15894,20 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "CategoryAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -13294,6 +15968,20 @@
           },
           "deletedAt": {
             "type": "string"
+          }
+        }
+      },
+      "CompanyAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Company"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14246,6 +16934,20 @@
           }
         }
       },
+      "CurrencyAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "CurrencyKey": {
         "required": [
           "id"
@@ -14265,6 +16967,20 @@
           },
           "email": {
             "type": "string"
+          }
+        }
+      },
+      "CustomTypeEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/CustomTypeEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14308,6 +17024,20 @@
           }
         }
       },
+      "CustomerAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "CustomerKey": {
         "required": [
           "id"
@@ -14342,6 +17072,20 @@
           }
         }
       },
+      "DocumentAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Document"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "DocumentKey": {
         "required": [
           "id"
@@ -14368,6 +17112,20 @@
           }
         }
       },
+      "EmployeeAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Employee"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "EmployeeKey": {
         "required": [
           "id"
@@ -14387,6 +17145,20 @@
           },
           "visibleField": {
             "type": "string"
+          }
+        }
+      },
+      "EntityWithIgnoredFieldAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/EntityWithIgnoredField"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14426,6 +17198,20 @@
           }
         }
       },
+      "ExchangeRateAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/ExchangeRate"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "ExchangeRateKey": {
         "required": [
           "id"
@@ -14448,6 +17234,20 @@
           },
           "category": {
             "$ref": "#/components/schemas/Category"
+          }
+        }
+      },
+      "FkNullEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/FkNullEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14492,6 +17292,20 @@
           },
           "invoice": {
             "$ref": "#/components/schemas/Invoice"
+          }
+        }
+      },
+      "InventoryAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Inventory"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14551,6 +17365,20 @@
           }
         }
       },
+      "InvoiceAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Invoice"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "InvoiceKey": {
         "required": [
           "id"
@@ -14580,6 +17408,20 @@
           }
         }
       },
+      "JsonPropertyEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/JsonPropertyEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "JsonPropertyEntityKey": {
         "required": [
           "id"
@@ -14599,6 +17441,20 @@
           }
         }
       },
+      "ManyToManyEntityAAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/ManyToManyEntityA"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "ManyToManyEntityAKey": {
         "type": "object",
         "properties": {
@@ -14612,6 +17468,20 @@
         "properties": {
           "id": {
             "type": "string"
+          }
+        }
+      },
+      "ManyToManyEntityBAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/ManyToManyEntityB"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14634,6 +17504,20 @@
           },
           "rowVersion": {
             "type": "string"
+          }
+        }
+      },
+      "NoteAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Note"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14676,6 +17560,20 @@
           }
         }
       },
+      "OrderAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "OrderAudit": {
         "type": "object",
         "properties": {
@@ -14687,6 +17585,20 @@
           },
           "auditedOrder": {
             "$ref": "#/components/schemas/Order"
+          }
+        }
+      },
+      "OrderAuditAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/OrderAudit"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14733,6 +17645,20 @@
           }
         }
       },
+      "OrderShipmentAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/OrderShipment"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "OrderShipmentKey": {
         "required": [
           "id"
@@ -14755,6 +17681,20 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "PkUuidTestAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/PkUuidTest"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14790,6 +17730,20 @@
           },
           "product": {
             "$ref": "#/components/schemas/Product"
+          }
+        }
+      },
+      "PriceHistoryAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/PriceHistory"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14845,6 +17799,20 @@
           }
         }
       },
+      "ProcurementAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Procurement"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "ProcurementKey": {
         "required": [
           "id"
@@ -14873,6 +17841,20 @@
           }
         }
       },
+      "ProductAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "ProductKey": {
         "required": [
           "id"
@@ -14895,6 +17877,20 @@
           },
           "cat": {
             "$ref": "#/components/schemas/Category"
+          }
+        }
+      },
+      "RenamedScalarFkEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/RenamedScalarFkEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -14932,6 +17928,20 @@
           }
         }
       },
+      "ScalarFkEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/ScalarFkEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "ScalarFkEntityKey": {
         "required": [
           "id"
@@ -14957,6 +17967,20 @@
           }
         }
       },
+      "SensitiveClassEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/SensitiveClassEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "SensitiveClassEntityKey": {
         "required": [
           "id"
@@ -14979,6 +18003,20 @@
           },
           "sensitiveTestEntity": {
             "$ref": "#/components/schemas/SensitiveTestEntity"
+          }
+        }
+      },
+      "SensitiveFkEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/SensitiveFkEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -15011,6 +18049,20 @@
           }
         }
       },
+      "SensitiveTestEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/SensitiveTestEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "SensitiveTestEntityKey": {
         "required": [
           "id"
@@ -15040,6 +18092,20 @@
           }
         }
       },
+      "SensorReadingAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/SensorReading"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "SensorReadingKey": {
         "required": [
           "sensorId",
@@ -15055,6 +18121,13 @@
           }
         }
       },
+      "SortDirection": {
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ]
+      },
       "SuffixedFkEntity": {
         "type": "object",
         "properties": {
@@ -15063,6 +18136,20 @@
           },
           "productId": {
             "$ref": "#/components/schemas/PkUuidTest"
+          }
+        }
+      },
+      "SuffixedFkEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/SuffixedFkEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -15106,6 +18193,20 @@
           }
         }
       },
+      "SupplierAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Supplier"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "SupplierKey": {
         "required": [
           "id"
@@ -15131,6 +18232,20 @@
           },
           "difficulty": {
             "type": "string"
+          }
+        }
+      },
+      "TaskAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -15161,6 +18276,20 @@
           "floatField": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "TypeOverrideEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/TypeOverrideEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -15201,6 +18330,20 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "TypedCompositeKeyEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/TypedCompositeKeyEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },
@@ -16339,6 +19482,20 @@
           }
         }
       },
+      "UserAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/User"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "UserKey": {
         "required": [
           "id"
@@ -16380,6 +19537,20 @@
           }
         }
       },
+      "ValueTestEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/ValueTestEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
       "ValueTestEntityKey": {
         "required": [
           "id"
@@ -16402,6 +19573,20 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "VirtualEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/VirtualEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
           }
         }
       },

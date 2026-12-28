@@ -2,12 +2,14 @@ package com.github.silent.samurai.speedy.jooq.impl.dialect;
 
 import com.github.silent.samurai.speedy.conversion.codec.Codec;
 import com.github.silent.samurai.speedy.enums.ColumnType;
+import com.github.silent.samurai.speedy.enums.DateUnit;
 import com.github.silent.samurai.speedy.jooq.impl.Dialects;
 import com.github.silent.samurai.speedy.jooq.impl.conversion.CodecRegistry;
 import com.github.silent.samurai.speedy.models.*;
 import com.github.silent.samurai.speedy.utils.Speedy;
 import org.jooq.DataType;
 import org.jooq.Field;
+import org.jooq.impl.DSL;
 import org.jooq.impl.SQLDataType;
 
 import java.math.BigDecimal;
@@ -214,6 +216,42 @@ public class DefaultDialect {
     /// because the database compares the value, not its text.
     public Field<Object> comparisonField(Field<Object> column, ColumnType columnType) {
         return column;
+    }
+
+    /// The first moment of the {@code unit} the column's value lies in, in the type of the column. A
+    /// week starts on Monday. A timestamp with a time zone is cut in UTC, so that the result does not
+    /// depend on the settings of the database session.
+    ///
+    /// The unit is part of the SQL text, never a parameter: the expression is in the SELECT and in the
+    /// GROUP BY, and a database that sees two parameters there does not know that they are the same.
+    public Field<Object> truncate(Field<Object> column, ColumnType columnType, DateUnit unit) {
+        String timestamp = timestampTruncation(unit);
+        String sql = switch (columnType) {
+            case DATE -> "cast(" + timestamp.replace("{0}", "cast({0} as timestamp)") + " as date)";
+            case TIMESTAMP_WITH_ZONE -> storageOverrides.containsKey(columnType)
+                    ? timestamp // stored as the local time in UTC
+                    : timestamp.replace("{0}", "({0} at time zone 'UTC')") + " at time zone 'UTC'";
+            default -> timestamp;
+        };
+        return typed(sql, columnType, column);
+    }
+
+    /// SQL that cuts the timestamp {@code {0}} to the unit.
+    protected String timestampTruncation(DateUnit unit) {
+        return "date_trunc('" + unit.wireName() + "', {0})";
+    }
+
+    @SuppressWarnings("unchecked")
+    protected final Field<Object> typed(String sql, ColumnType columnType, Field<Object> column) {
+        return DSL.field(sql, (DataType<Object>) sqlDataType(columnType), column);
+    }
+
+    /// Whether sums, minimums and maximums of such a column come without rounding.
+    public boolean calculatesExactly(ColumnType columnType) {
+        return switch (columnType) {
+            case INTEGER, SMALLINT, BIGINT, DECIMAL, NUMERIC -> true;
+            default -> false;
+        };
     }
 
     /// Transforms a Java identifier into the dialect's stored form. Default: camelCase → snake_case.

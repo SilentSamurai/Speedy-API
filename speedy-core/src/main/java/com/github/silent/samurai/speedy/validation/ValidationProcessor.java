@@ -15,6 +15,7 @@ import com.github.silent.samurai.speedy.conversion.walker.java.JavaToSpeedy;
 import com.github.silent.samurai.speedy.conversion.walker.java.SpeedyToJava;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.SpeedyEntityKey;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateQuery;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,6 +50,7 @@ public class ValidationProcessor {
     private final Map<String, RegisteredValidator> deleteValidationMethods = new HashMap<>();
     private final DefaultFieldValidator defaultFieldValidator;
     private final DefaultQueryValidator defaultQueryValidator;
+    private final AggregateValidator aggregateValidator;
 
     /// Holds a captured custom validation method together with the {@code replacesDefault}
     /// flag from its {@link SpeedyValidator} annotation, so the dispatcher knows whether the
@@ -73,6 +75,9 @@ public class ValidationProcessor {
                 configuration.getMaxConditionDepth(),
                 configuration.getMaxFilterCount(),
                 configuration.getMaxExpandCount());
+        this.aggregateValidator = new AggregateValidator(defaultQueryValidator,
+                configuration.getMaxConditionDepth(),
+                configuration.getMaxFilterCount());
     }
 
     private void captureValidators() {
@@ -224,5 +229,9 @@ public class ValidationProcessor {
      */
     public void validateQueryRequest(SpeedyQuery query) throws BadRequestException {
         defaultQueryValidator.validateQuery(query);
+    }
+
+    public void validateAggregateRequest(AggregateQuery query) throws BadRequestException {
+        aggregateValidator.validate(query);
     }
 }

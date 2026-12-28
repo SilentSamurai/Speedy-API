@@ -1,6 +1,7 @@
 package com.github.silent.samurai.speedy.jooq.impl.dialect;
 
 import com.github.silent.samurai.speedy.enums.ColumnType;
+import com.github.silent.samurai.speedy.enums.DateUnit;
 import com.github.silent.samurai.speedy.utils.Speedy;
 import org.jooq.Field;
 import org.jooq.impl.DSL;
@@ -130,6 +131,28 @@ public final class SqliteDialect extends DefaultDialect {
             return column;
         }
         return DSL.field("strftime('%Y-%m-%d %H:%M:%f', {0})", Object.class, column);
+    }
+
+    /// In the text form that is stored for every temporal type.
+    @Override
+    public Field<Object> truncate(Field<Object> column, ColumnType columnType, DateUnit unit) {
+        String sql = switch (unit) {
+            case HOUR -> "strftime('%Y-%m-%d %H:00:00.000', {0})";
+            case DAY -> "strftime('%Y-%m-%d 00:00:00.000', {0})";
+            // The Sunday the week ends with, and back to its Monday.
+            case WEEK -> "strftime('%Y-%m-%d 00:00:00.000', {0}, 'weekday 0', '-6 days')";
+            case MONTH -> "strftime('%Y-%m-01 00:00:00.000', {0})";
+            case QUARTER -> "(strftime('%Y-', {0}) || printf('%02d', (cast(strftime('%m', {0}) as integer) - 1) / 3 * 3 + 1)"
+                    + " || '-01 00:00:00.000')";
+            case YEAR -> "strftime('%Y-01-01 00:00:00.000', {0})";
+        };
+        return typed(sql, columnType, column);
+    }
+
+    /// SQLite has no decimal type and calculates everything but integers as doubles.
+    @Override
+    public boolean calculatesExactly(ColumnType columnType) {
+        return columnType != ColumnType.DECIMAL && columnType != ColumnType.NUMERIC && super.calculatesExactly(columnType);
     }
 
     /// The driver reports no standard SQLSTATE, so a constraint violation is recognisable only by its

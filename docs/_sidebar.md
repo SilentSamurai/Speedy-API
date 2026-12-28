@@ -6,6 +6,7 @@
 * [Open-Api Integration](api-docs.md)
 * [GET Operations](get-operation.md)
 * [QUERY Operations](query-operation.md)
+* [Aggregate Operations (Group By)](aggregate-operation.md)
 * [Field References](field-references.md)
 * [Multi-Level Expansions](multi-level-expansions.md)
 * [Validation Rules](validation-rules.md)

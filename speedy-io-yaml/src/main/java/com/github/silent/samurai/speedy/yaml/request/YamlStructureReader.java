@@ -14,6 +14,7 @@ import com.github.silent.samurai.speedy.interfaces.request.SpeedyRequestReader;
 import com.github.silent.samurai.speedy.models.*;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -190,6 +191,18 @@ public class YamlStructureReader implements StructureReader {
         try {
             return parser.getValueAsInt();
         } catch (IOException e) {
+            throw new BadRequestException("Invalid YAML body", e);
+        }
+    }
+
+    @Override
+    public BigDecimal decimalValue() throws SpeedyHttpException {
+        try {
+            if (parser.currentToken() == null || !parser.currentToken().isNumeric()) {
+                throw new BadRequestException("expected a number, got: " + parser.getText());
+            }
+            return parser.getDecimalValue();
+        } catch (IOException | NumberFormatException e) {
             throw new BadRequestException("Invalid YAML body", e);
         }
     }

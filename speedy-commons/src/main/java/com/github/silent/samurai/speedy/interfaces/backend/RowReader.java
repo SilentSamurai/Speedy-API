@@ -1,11 +1,14 @@
 package com.github.silent.samurai.speedy.interfaces.backend;
 
+import com.github.silent.samurai.speedy.exceptions.NotImplementedException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.SpeedyQuery;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.SpeedyEntityKey;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateQuery;
+import com.github.silent.samurai.speedy.models.aggregate.AggregateResult;
 
 import java.math.BigInteger;
 import java.util.List;
@@ -30,6 +33,12 @@ public interface RowReader {
 
     /// Count of rows matching the query's filter.
     BigInteger count(SpeedyQuery query) throws SpeedyHttpException;
+
+    /// One row per group with the numbers calculated for it. The groups come in a fixed order, also where
+    /// the query leaves it open, so that no group is missing or repeated across pages.
+    default AggregateResult aggregate(AggregateQuery query) throws SpeedyHttpException {
+        throw new NotImplementedException("$aggregate is not supported by this backend");
+    }
 
     /// Rows for the given primary keys (single-key {@code IN} or composite-key {@code OR} is the
     /// backend's concern). Returns an empty list for empty input.

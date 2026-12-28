@@ -1,5 +1,6 @@
 package com.github.silent.samurai.speedy.serialization;
 
+import com.github.silent.samurai.speedy.exceptions.BadRequestException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
@@ -11,6 +12,7 @@ import com.github.silent.samurai.speedy.models.SpeedyInt;
 import com.github.silent.samurai.speedy.models.SpeedyNull;
 import com.github.silent.samurai.speedy.models.SpeedyText;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -142,6 +144,15 @@ public class MapStructureReader implements StructureReader {
     public int intValue() {
         Object v = tokens.get(pos).value();
         return v instanceof Number n ? n.intValue() : Integer.parseInt(String.valueOf(v));
+    }
+
+    @Override
+    public BigDecimal decimalValue() throws BadRequestException {
+        Object v = tokens.get(pos).value();
+        if (!(v instanceof Number)) {
+            throw new BadRequestException("expected a number, got: " + v);
+        }
+        return new BigDecimal(v.toString());
     }
 
     @Override

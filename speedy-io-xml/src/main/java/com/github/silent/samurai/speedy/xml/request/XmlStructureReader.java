@@ -14,6 +14,7 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -237,6 +238,16 @@ public class XmlStructureReader implements StructureReader {
             return Integer.parseInt(value);
         } catch (NumberFormatException e) {
             throw new BadRequestException("expected integer value, got: " + value);
+        }
+    }
+
+    @Override
+    public BigDecimal decimalValue() throws SpeedyHttpException {
+        String value = textValue();
+        try {
+            return new BigDecimal(value == null ? "" : value);
+        } catch (NumberFormatException e) {
+            throw new BadRequestException("expected a number, got: " + value);
         }
     }
 

@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
@@ -193,6 +194,19 @@ public class YamlResponseWriter implements SpeedyResponseWriter {
     public void writeInt(long value) throws SpeedyHttpException {
         try {
             gen.writeNumber(value);
+        } catch (IOException e) {
+            throw wrap(e);
+        }
+    }
+
+    @Override
+    public void writeDecimal(BigDecimal value) throws SpeedyHttpException {
+        try {
+            if (value == null) {
+                gen.writeNull();
+            } else {
+                gen.writeNumber(value.toPlainString());
+            }
         } catch (IOException e) {
             throw wrap(e);
         }

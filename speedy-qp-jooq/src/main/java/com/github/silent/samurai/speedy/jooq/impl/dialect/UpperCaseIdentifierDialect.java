@@ -1,6 +1,7 @@
 package com.github.silent.samurai.speedy.jooq.impl.dialect;
 
 import com.github.silent.samurai.speedy.enums.ColumnType;
+import com.github.silent.samurai.speedy.enums.DateUnit;
 
 import java.util.Map;
 
@@ -23,6 +24,12 @@ public class UpperCaseIdentifierDialect extends DefaultDialect {
 
     protected UpperCaseIdentifierDialect(Map<ColumnType, ColumnStorage> storageOverrides) {
         super(storageOverrides);
+    }
+
+    /// For H2, whose plain {@code week} starts on the day that is usual in the country of the server.
+    @Override
+    protected String timestampTruncation(DateUnit unit) {
+        return unit == DateUnit.WEEK ? "date_trunc('iso_week', {0})" : super.timestampTruncation(unit);
     }
 
     @Override

@@ -164,6 +164,7 @@ public class SpeedyFactory {
             SpeedyResponse resp = switch (type) {
                 case GET_LIST -> engine.get(ctx);
                 case QUERY    -> { engine.parseQueryBody(ctx);  yield engine.query(ctx); }
+                case AGGREGATE -> { engine.parseAggregateBody(ctx); yield engine.aggregate(ctx); }
                 case CREATE   -> { engine.parseCreateBody(ctx); yield engine.create(ctx); }
                 case UPDATE   -> { engine.parseUpdateBody(ctx); yield engine.update(ctx); }
                 case REPLACE  -> { engine.parseUpdateBody(ctx); yield engine.replace(ctx); }
