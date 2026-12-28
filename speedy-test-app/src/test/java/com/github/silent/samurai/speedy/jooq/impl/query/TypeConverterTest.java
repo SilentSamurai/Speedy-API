@@ -329,6 +329,64 @@ class TypeConverterTest {
         assertNull(converter.toColumnType(SpeedyNull.SPEEDY_NULL, fm));
     }
 
+    // ---- enums that the application stores in a form of its own ----
+
+    @Test
+    void anEnumWithItsOwnStorageIsTranslatedBothWays() throws SpeedyHttpException {
+        FieldMetadata name = storedAsLetter(ValueType.ENUM, EnumMode.STRING);
+        assertEquals("b", converter.toColumnType(new SpeedyEnum("BETA", name), name));
+        assertEquals("BETA", converter.toSpeedyValue("b", name).asEnum());
+
+        FieldMetadata number = storedAsLetter(ValueType.ENUM_ORD, EnumMode.ORDINAL);
+        assertEquals("b", converter.toColumnType(new SpeedyEnum(1L, number), number));
+        assertEquals(1L, converter.toSpeedyValue("b", number).asEnumOrd());
+    }
+
+    @Test
+    void anEnumWithItsOwnStorageCanBeEmpty() throws SpeedyHttpException {
+        FieldMetadata field = storedAsLetter(ValueType.ENUM, EnumMode.STRING);
+        assertNull(converter.toColumnType(SpeedyNull.SPEEDY_NULL, field));
+        assertTrue(converter.toSpeedyValue(null, field).isNull());
+        assertTrue(converter.toSpeedyValue("", field).isNull());
+    }
+
+    /// Rules and URLs do not know that a field is an enum.
+    @Test
+    void anEnumIsFoundByPlainNumbersAndTexts() {
+        FieldMetadata number = new CustomField(ColumnType.VARCHAR, ValueType.ENUM_ORD, EnumMode.STRING, EnumMode.ORDINAL, true);
+        assertEquals("BETA", converter.toColumnType(new SpeedyInt(1L), number));
+        assertEquals("BETA", converter.toColumnType(new SpeedyText("1"), number));
+        assertNull(converter.toColumnType(new SpeedyText("BETA"), number), "clients see a number");
+        assertNull(converter.toColumnType(new SpeedyInt(4294967297L), number), "not cut to 1");
+        assertNull(converter.toColumnType(new SpeedyBoolean(true), number));
+
+        FieldMetadata name = new CustomField(ColumnType.INTEGER, ValueType.ENUM, EnumMode.ORDINAL, EnumMode.STRING, true);
+        assertEquals(1, ((Number) converter.toColumnType(new SpeedyText("BETA"), name)).intValue());
+        assertNull(converter.toColumnType(new SpeedyInt(1L), name), "clients see a name");
+    }
+
+    /// Stores the first letter, and takes an empty text for no value.
+    private static FieldMetadata storedAsLetter(ValueType valueType, EnumMode seenByClients) {
+        DynamicEnum letters = DynamicEnum.of(TestEnum.class).storedAs(new DynamicEnum.Storage() {
+            @Override
+            public Object toColumn(DynamicEnum.Variant variant) {
+                return variant.name().substring(0, 1).toLowerCase();
+            }
+
+            @Override
+            public DynamicEnum.Variant fromColumn(Object columnValue) {
+                return DynamicEnum.of(TestEnum.class).values().stream()
+                        .filter(variant -> toColumn(variant).equals(columnValue)).findFirst().orElse(null);
+            }
+        });
+        return new CustomField(ColumnType.VARCHAR, valueType, EnumMode.STRING, seenByClients, true) {
+            @Override
+            public DynamicEnum getDynamicEnum() {
+                return letters;
+            }
+        };
+    }
+
     // ---- encodeOrThrow / decodeOrThrow error paths ----
 
     @Test

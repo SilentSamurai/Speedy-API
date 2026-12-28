@@ -12,6 +12,8 @@ import com.github.silent.samurai.speedy.jooq.impl.dialect.DefaultDialect;
 import com.github.silent.samurai.speedy.models.*;
 import org.jooq.SQLDialect;
 
+import java.util.Optional;
+
 /// Converts between JDBC column values and {@link SpeedyValue} by routing on
 /// {@link ValueType} and {@link ColumnType} and delegating the actual
 /// type conversions to codecs looked up from a {@link DefaultDialect}.
@@ -73,6 +75,58 @@ public class TypeConverter {
         return codec.safeEncode(speedyValue);
     }
 
+    private static Optional<DynamicEnum.Storage> enumStorage(FieldMetadata fieldMetadata) {
+        return fieldMetadata.isEnum() ? fieldMetadata.getDynamicEnum().storage() : Optional.empty();
+    }
+
+    /// Whether the column holds something else than what clients see.
+    private static boolean isTranslatedEnum(FieldMetadata fieldMetadata) {
+        return fieldMetadata.isEnum() && (enumStorage(fieldMetadata).isPresent()
+                || fieldMetadata.getStoredEnumMode() != fieldMetadata.getOperationalEnumMode());
+    }
+
+    /// Rules and URLs carry an enum as a plain number or text, so only what the value says counts, not
+    /// its type. {@code PolicyValueEquals} compares it with a loaded row in the same way.
+    private static Optional<DynamicEnum.Variant> findVariant(SpeedyValue speedyValue, FieldMetadata fieldMetadata) {
+        String seenByClients = switch (speedyValue.getValueType()) {
+            case INT, ENUM_ORD -> String.valueOf(speedyValue.asInt());
+            case TEXT, ENUM -> speedyValue.asText();
+            default -> null;
+        };
+        boolean byCode = fieldMetadata.getOperationalEnumMode() == EnumMode.ORDINAL;
+        return fieldMetadata.getDynamicEnum().values().stream()
+                .filter(variant -> (byCode ? String.valueOf(variant.code()) : variant.name()).equals(seenByClients))
+                .findFirst();
+    }
+
+    private Object toStoredEnum(DynamicEnum.Variant variant, FieldMetadata fieldMetadata) {
+        Optional<DynamicEnum.Storage> storage = enumStorage(fieldMetadata);
+        if (storage.isPresent()) {
+            return storage.get().toColumn(variant);
+        }
+        return switch (fieldMetadata.getStoredEnumMode()) {
+            case STRING -> encodeEnumName(variant.name(), fieldMetadata.getColumnType());
+            case ORDINAL -> encodeEnumCode((long) variant.code(), fieldMetadata.getColumnType());
+        };
+    }
+
+    private Object encodeEnumName(String name, ColumnType columnType) {
+        Object encoded = encode(columnType, new SpeedyText(name));
+        return encoded != null ? encoded : name;
+    }
+
+    private Object encodeEnumCode(Long code, ColumnType columnType) {
+        return switch (columnType) {
+            case INTEGER, SMALLINT -> code;
+            case BIGINT -> {
+                Object encoded = encode(columnType, new SpeedyInt(code));
+                yield encoded != null ? encoded : code;
+            }
+            default ->
+                    throw new RuntimeException("Enum stored as ORDINAL cannot be written to column type: " + columnType);
+        };
+    }
+
     public SpeedyValue toSpeedyValue(Object instance, FieldMetadata fieldMetadata) throws SpeedyHttpException {
         if (instance == null) {
             return SpeedyNull.SPEEDY_NULL;
@@ -80,6 +134,15 @@ public class TypeConverter {
 
         ColumnType columnType = fieldMetadata.getColumnType();
         ValueType valueType = fieldMetadata.getValueType();
+
+        Optional<DynamicEnum.Storage> enumStorage = enumStorage(fieldMetadata);
+        if (enumStorage.isPresent()) {
+            DynamicEnum.Variant variant = enumStorage.get().fromColumn(instance);
+            if (variant == null) return SpeedyNull.SPEEDY_NULL;
+            return valueType == ValueType.ENUM_ORD
+                    ? new SpeedyEnum((long) variant.code(), fieldMetadata)
+                    : new SpeedyEnum(variant.name(), fieldMetadata);
+        }
 
         return switch (valueType) {
             case BOOL -> new SpeedyBoolean((Boolean) instance);
@@ -160,6 +223,14 @@ public class TypeConverter {
 
     public Object toColumnType(SpeedyValue speedyValue, FieldMetadata fieldMetadata) {
         ColumnType columnType = fieldMetadata.getColumnType();
+
+        if (isTranslatedEnum(fieldMetadata) && !speedyValue.isNull()) {
+            // Without a variant the value is in no row, and null compares equal to nothing.
+            return findVariant(speedyValue, fieldMetadata)
+                    .map(variant -> toStoredEnum(variant, fieldMetadata))
+                    .orElse(null);
+        }
+
         return switch (speedyValue.getValueType()) {
             case BOOL -> switch (columnType) {
                 case BOOLEAN -> speedyValue.asBoolean();
@@ -170,51 +241,8 @@ public class TypeConverter {
                 if (encoded != null) yield encoded;
                 yield ((SpeedyText) speedyValue).asText();
             }
-            case ENUM -> switch (fieldMetadata.getStoredEnumMode()) {
-                case STRING -> {
-                    SpeedyText st = new SpeedyText(speedyValue.asEnum());
-                    Object encoded = encode(columnType, st);
-                    if (encoded != null) yield encoded;
-                    yield st.asText();
-                }
-                case ORDINAL -> {
-                    DynamicEnum.Variant v = fieldMetadata.getDynamicEnum()
-                            .fromName(speedyValue.asEnum())
-                            .orElseThrow(() -> new RuntimeException("Enum value '" + speedyValue.asEnum() + "' is not valid."));
-                    SpeedyInt speedyInt = new SpeedyInt((long) v.code());
-                    yield switch (columnType) {
-                        case INTEGER, SMALLINT -> speedyInt.asInt();
-                        case BIGINT -> {
-                            Object encoded = encode(columnType, speedyInt);
-                            yield encoded != null ? encoded : speedyInt.asLong();
-                        }
-                        default ->
-                                throw new RuntimeException("Enum stored as ORDINAL cannot be written to column type: " + columnType);
-                    };
-                }
-            };
-            case ENUM_ORD -> switch (fieldMetadata.getStoredEnumMode()) {
-                case STRING -> {
-                    DynamicEnum.Variant v = fieldMetadata.getDynamicEnum()
-                            .fromCode(speedyValue.asEnumOrd().intValue())
-                            .orElseThrow(() -> new RuntimeException("Enum ordinal value '" + speedyValue.asEnumOrd() + "' is not valid."));
-                    SpeedyText st = new SpeedyText(v.name());
-                    Object encoded = encode(columnType, st);
-                    yield encoded != null ? encoded : st.asText();
-                }
-                case ORDINAL -> {
-                    SpeedyInt speedyInt = new SpeedyInt(speedyValue.asEnumOrd());
-                    yield switch (columnType) {
-                        case INTEGER, SMALLINT -> speedyInt.asInt();
-                        case BIGINT -> {
-                            Object encoded = encode(columnType, speedyInt);
-                            yield encoded != null ? encoded : speedyInt.asLong();
-                        }
-                        default ->
-                                throw new RuntimeException("Enum stored as ORDINAL cannot be written to column type: " + columnType);
-                    };
-                }
-            };
+            case ENUM -> encodeEnumName(speedyValue.asEnum(), columnType);
+            case ENUM_ORD -> encodeEnumCode(speedyValue.asEnumOrd(), columnType);
             case INT -> {
                 SpeedyInt speedyInt = (SpeedyInt) speedyValue;
                 Object encoded = encode(columnType, speedyInt);

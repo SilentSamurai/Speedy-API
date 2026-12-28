@@ -5338,6 +5338,371 @@
         }
       }
     },
+    "/speedy/v1/EnumStorageEntity": {
+      "get": {
+        "tags": [
+          "EnumStorageEntity"
+        ],
+        "summary": "Get a(n) EnumStorageEntity",
+        "operationId": "GetEnumStorageEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "description": "id field value.",
+            "allowEmptyValue": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyPriority",
+            "in": "query",
+            "description": "keyPriority field value.",
+            "allowEmptyValue": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "successful fetch.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "FilteredEnumStorageEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EnumStorageEntity"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/EnumStorageEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "EnumStorageEntity"
+        ],
+        "summary": "Calculate numbers over groups of EnumStorageEntity",
+        "operationId": "AggregateEnumStorageEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "EnumStorageEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EnumStorageEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/EnumStorageEntity/$create": {
+      "post": {
+        "tags": [
+          "EnumStorageEntity"
+        ],
+        "summary": "Bulk create EnumStorageEntity",
+        "operationId": "BulkCreateEnumStorageEntity",
+        "requestBody": {
+          "description": "Fields needed for creation",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CreateEnumStorageEntityRequest"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "successful creation.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "BulkCreateEnumStorageEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EnumStorageEntityKey"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/EnumStorageEntity/$delete": {
+      "delete": {
+        "tags": [
+          "EnumStorageEntity"
+        ],
+        "summary": "Bulk delete EnumStorageEntity",
+        "operationId": "BulkDeleteEnumStorageEntity",
+        "requestBody": {
+          "description": "Fields needed for deletion",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EnumStorageEntityKey"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "successful deletion.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "BulkDeleteEnumStorageEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EnumStorageEntityKey"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/EnumStorageEntity/$query": {
+      "post": {
+        "tags": [
+          "EnumStorageEntity"
+        ],
+        "summary": "Filter EnumStorageEntity",
+        "operationId": "QueryEnumStorageEntity",
+        "requestBody": {
+          "description": "Fields needed for creation",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "example": "{\n    \"$from\": \"Resource\",\n    \"$where\": {\n        \"id\": \"abcd-efgh\",\n        \"cost\": {\n            \"$eq\": \"0\",\n            \"$ne\": \"0\",\n            \"$lt\": \"0\",\n            \"$gt\": \"0\",\n            \"$matches\": \"cat*\",\n            \"$in\": [\n                0,\n                2,\n                1\n            ],\n            \"$nin\": [\n                0,\n                1\n            ]\n        },\n        \"$and\": [\n            {\n                \"id\": \"1\"\n            },\n            {\n                \"desc\": \"desc1\"\n            }\n        ],\n        \"$or\": [\n            {\n                \"id\": \"1\"\n            },\n            {\n                \"desc\": \"desc1\"\n            }\n        ]\n    },\n    \"$orderBy\": {\n        \"id\": \"ASC\"\n    },\n    \"$expand\": [\n        \"relation\"\n    ],\n    \"$page\": {\n        \"$index\": 0,\n        \"$size\": 100\n    }\n}"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "successful fetch.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "FilteredEnumStorageEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EnumStorageEntity"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/EnumStorageEntity/$update": {
+      "put": {
+        "tags": [
+          "EnumStorageEntity"
+        ],
+        "summary": "Replace a(n) EnumStorageEntity",
+        "operationId": "ReplaceEnumStorageEntity",
+        "requestBody": {
+          "description": "Complete representation of the resource",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UpdateEnumStorageEntityRequest"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "successful replace.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "UpdateEnumStorageEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EnumStorageEntity"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "EnumStorageEntity"
+        ],
+        "summary": "Partially update a(n) EnumStorageEntity",
+        "operationId": "UpdateEnumStorageEntity",
+        "requestBody": {
+          "description": "Fields to update (partial)",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UpdateEnumStorageEntityRequest"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "successful update.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "UpdateEnumStorageEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EnumStorageEntity"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/ExchangeRate": {
       "get": {
         "tags": [
@@ -16310,6 +16675,42 @@
           }
         }
       },
+      "CreateEnumStorageEntityRequest": {
+        "required": [
+          "id",
+          "keyPriority"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "keyPriority": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "plain": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asText": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asLetter": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asPoints": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "visibility": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "CreateExchangeRateRequest": {
         "required": [
           "baseCurrency",
@@ -17171,6 +17572,68 @@
         "properties": {
           "id": {
             "type": "string"
+          }
+        }
+      },
+      "EnumStorageEntity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "keyPriority": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "plain": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asText": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asLetter": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asPoints": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "visibility": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "EnumStorageEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/EnumStorageEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "EnumStorageEntityKey": {
+        "required": [
+          "id",
+          "keyPriority"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "keyPriority": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -18742,6 +19205,42 @@
           },
           "visibleField": {
             "type": "string"
+          }
+        }
+      },
+      "UpdateEnumStorageEntityRequest": {
+        "required": [
+          "id",
+          "keyPriority"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "keyPriority": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "plain": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asText": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asLetter": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asPoints": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "visibility": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

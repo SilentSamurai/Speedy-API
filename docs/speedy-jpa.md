@@ -330,6 +330,24 @@ public class Entity {
 | `TIMESTAMP_WITH_ZONE` | `ZonedDateTime`, `OffsetDateTime`, `Instant`   | ZONED_DATE_TIME  |
 | `BLOB` / `CLOB`       | — (must override)                              | OBJECT           |
 
+### Enums
+
+Speedy stores an enum the way JPA does, so your application and Speedy can read each other's rows.
+
+| Field declared with                               | The column holds                     | Clients see  |
+|---------------------------------------------------|--------------------------------------|--------------|
+| `@Enumerated(EnumType.STRING)`                    | the name                             | the name     |
+| `@Enumerated(EnumType.ORDINAL)`                   | the position, starting with 0        | the position |
+| no `@Enumerated`                                  | the position, which is JPA's default | the position |
+| `@JdbcTypeCode(SqlTypes.VARCHAR)`                 | the name                             | the position |
+| a converter (`@Convert`, or one with `autoApply`) | what the converter returns           | the position |
+
+If your column holds names, say so with `@Enumerated(EnumType.STRING)`. Without it, JPA and Speedy both expect numbers
+there.
+
+Sorting and comparisons such as `$gt` work on what the column holds. For a converter that returns letters, that is the
+alphabet, not the order of the enum.
+
 ### Jpa Entity
 
 **User Entity**
