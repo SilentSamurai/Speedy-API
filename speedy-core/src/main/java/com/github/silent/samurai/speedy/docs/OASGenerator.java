@@ -71,10 +71,11 @@ public class OASGenerator {
         return switch (valueType) {
             case BOOL -> new Schema<>().type("boolean");
             case TEXT -> new Schema<>().type("string");
-            case INT -> new Schema<>().type("integer").format("int64");
+            // ENUM_ORD means that clients see the enum as a number, however the database stores it.
+            case INT, ENUM_ORD -> new Schema<>().type("integer").format("int64");
             case FLOAT -> new Schema<>().type("number").format("double");
             case DATE_TIME, DATE, TIME -> new Schema<>().type("string");
-            case OBJECT, COLLECTION, NULL, ZONED_DATE_TIME, ENUM, ENUM_ORD -> new Schema<>().type("string");
+            case OBJECT, COLLECTION, NULL, ZONED_DATE_TIME, ENUM -> new Schema<>().type("string");
         };
     }
 
