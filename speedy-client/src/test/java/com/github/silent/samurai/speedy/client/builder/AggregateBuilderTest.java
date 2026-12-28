@@ -62,13 +62,18 @@ class AggregateBuilderTest {
                  "$page":{"$index":1,"$size":50}}"""), mapper.readTree(sent.get().body()));
     }
 
-    /// Two conditions on one field, and one that is an {@code $or}: neither may replace the other.
+    /// Two conditions on one field, and one that is an {@code $or}: neither may replace the other. They
+    /// stay on one level, because the server limits the nesting.
     @Test
     void severalConditionsMustAllHold() throws Exception {
         assertEquals(mapper.readTree("""
-                        {"$and":[{"$and":[{"at":{"$gte":1}},{"at":{"$lt":5}}]},{"$or":[{"a":{"$eq":1}},{"b":{"$eq":2}}]}]}"""),
+                        {"$and":[{"at":{"$gte":1}},{"at":{"$lt":5}},{"$or":[{"a":{"$eq":1}},{"b":{"$eq":2}}]}]}"""),
                 mapper.readTree(builder("").where(condition("at", gte(1)), condition("at", lt(5)))
                         .where(or(condition("a", eq(1)), condition("b", eq(2)))).build().get("$where").toString()));
+        assertEquals(mapper.readTree("""
+                        {"$and":[{"n":{"$gt":1}},{"n":{"$lt":5}},{"total":{"$gt":9}}]}"""),
+                mapper.readTree(builder("").having(condition("n", gt(1)), condition("n", lt(5)), condition("total", gt(9)))
+                        .build().get("$having").toString()));
         assertThrows(IllegalArgumentException.class, () -> builder("").where(mapper.createObjectNode()));
     }
 

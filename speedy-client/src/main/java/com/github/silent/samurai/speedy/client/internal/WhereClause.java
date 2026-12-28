@@ -7,9 +7,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.Map;
 
 /**
- * Collects the conditions of a query in its {@code $where} object.
+ * Collects the conditions of a query in its {@code $where} object, or those on groups in {@code $having}.
  *
- * <p>The server ignores conditions outside {@code $where}. Inside it, {@code $and} and {@code $or}
+ * <p>The server ignores conditions outside these objects. Inside them, {@code $and} and {@code $or}
  * must be the only key of their object, and a field can have only one operator.
  */
 public final class WhereClause {
