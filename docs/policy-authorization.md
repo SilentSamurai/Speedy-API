@@ -160,8 +160,7 @@ together, not one by one, also for a whole page of results or a bulk write. Some
 
 - On `CREATE`, the category is the one stored under the submitted key. Other values the request sends along for it, as in
   `"category": {"id": "7", "name": "open"}`, are ignored.
-- If the row links to nothing, or to a row that does not exist, all linked fields are empty: `$isnull` matches, and
-  `$gt`, `$gte`, `$lt`, `$lte`, `$between` and `$matches` do not.
+- If the row links to nothing, or to a row that does not exist, all linked fields are [empty](#empty-values).
 - `category` alone stands for the key of the category, so `Map.of("category", "7")` works too.
 - A read rule applies in the same way to rows that `$expand` adds to the response.
 - A conditional `READ` allow becomes part of the query, and a query cannot use `$in` or `$nin` on a linked field: every
@@ -171,6 +170,43 @@ together, not one by one, also for a whole page of results or a bulk write. Some
 
 The variable names in the map supplied to `SpeedyAuthContext` must exactly match the references in a condition—for
 example, `"principal.id"` for `${principal.id}`. Resolve them only from trusted server-side identity data.
+
+A variable takes the place of one value. It cannot stand inside a list, as in
+`Map.of("$in", List.of("${team.a}", "${team.b}"))`; use `$or` with one comparison per variable instead.
+
+### Conditions without an answer
+
+Some conditions cannot be decided: one that names a field the entity does not have or is not valid for another reason,
+and one that uses a variable that is not set for this caller or puts a variable in a list. Such a rule fails closed:
+
+- An `ALLOW` with it grants nothing. For `READ`, it finds no rows.
+- A `DENY` with it applies to every row, and Speedy logs a warning with the name of the rule.
+- `UPDATE`, `REPLACE` and `DELETE` requests are refused altogether if a rule for them is not valid for the entity.
+
+If only a variable is missing, the other parts of the condition still count: `$or` is met if another part of it is met,
+and `$and` is not met if another part of it is not. A rule for callers with and without an identity can therefore be
+written as one:
+
+```java
+new QueryCondition(Map.of("$or", List.of(
+        Map.of("ownerId", "${principal.id}"),
+        Map.of("visibility", "PUBLIC"))))
+```
+
+A variable set to `null` is not the same as one that is not set: `ownerId = ${principal.id}` then finds the rows without
+an owner.
+
+### Empty values
+
+A rule treats a field without a value as a query does: `$gt`, `$gte`, `$lt`, `$lte`, `$between` and `$matches` are not
+met, and `$isnull` is. The exceptions are `$ne` and `$nin`, which a field without a value meets in a rule but not in a
+query. To cover rows without a value in a `DENY`, add them with `$isnull`:
+
+```java
+new QueryCondition(Map.of("$or", List.of(
+        Map.of("amount", Map.of("$lte", 100)),
+        Map.of("amount", "$isnull"))))
+```
 
 ## Policy Examples and Results
 
@@ -303,7 +339,7 @@ gate as well as field- and row-level checks:
 | Operation | Policy behavior |
 | --- | --- |
 | Read / query | An action with no possible `ALLOW` is rejected with `403`. An unconditional `DENY` for `Entity` or `Entity.*` also rejects the request before returning rows or counts. Field-level READ grants/denies are always unconditional — they never depend on row data — so a field is either included on every row it's checked against or omitted from all of them; primary-key fields are always emitted so a returned row keeps its identity. |
-| Read row conditions | Only whole-entity (`Entity` / `Entity.*`) conditional `READ` allows are translated into the query `WHERE` clause before paging and `totalCount`; conditions from different allow rules are OR-combined. A condition on a field-specific selector never affects row visibility. A conditional deny is not translated: the rows it matches stay in the result with only their primary key. `$select` does not change what a rule decides: a field it tests is loaded even if the request does not select it, but not returned. An unconditional read allow, or a condition that cannot be translated, leaves SQL unrestricted, but per-row field filtering remains in force. |
+| Read row conditions | Only whole-entity (`Entity` / `Entity.*`) conditional `READ` allows are translated into the query `WHERE` clause before paging and `totalCount`; conditions from different allow rules are OR-combined. A condition on a field-specific selector never affects row visibility. A conditional deny is not translated: the rows it matches stay in the result with only their primary key. `$select` does not change what a rule decides: a field it tests is loaded even if the request does not select it, but not returned. An unconditional read allow leaves SQL unrestricted, but per-row field filtering remains in force. A condition [without an answer](#conditions-without-an-answer) finds no rows. |
 | Filters and ordering | A referenced field must be readable on **every** row. A conditional allow cannot make a field filterable or sortable, and a conditional deny on the whole entity makes every field but the primary key unusable, because the result would disclose what hidden rows hold. A path such as `category.name` needs both the field on the associated entity and the association (`Product.category`) to be readable, because it also tells which category a row has. This check covers the right-hand side of a `$field` reference too. |
 | Create | The entity must permit `CREATE`, and every supplied writable field must be allowed for the submitted entity. A rule on a linked field is decided on the stored linked row. A denied field returns `403 Forbidden`. Whether a submitted primary key already exists is only checked, and reported, after that. |
 | Update | The entity must permit `UPDATE`, and every supplied writable (non-key) field is evaluated against the target row's current persisted state. The primary key only identifies the row and does not need `UPDATE` permission. This supports rules such as “update only records I own.” A denied field returns `403 Forbidden`, and so does a request without any writable field for a row in which the caller may not update anything. |

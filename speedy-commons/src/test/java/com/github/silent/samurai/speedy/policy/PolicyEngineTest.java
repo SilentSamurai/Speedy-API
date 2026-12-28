@@ -1,6 +1,7 @@
 package com.github.silent.samurai.speedy.policy;
 
 import com.github.silent.samurai.speedy.enums.ColumnType;
+import com.github.silent.samurai.speedy.enums.ConditionOperator;
 import com.github.silent.samurai.speedy.enums.PermissionType;
 import com.github.silent.samurai.speedy.exceptions.NotFoundException;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
@@ -8,6 +9,7 @@ import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.MetaModel;
 import com.github.silent.samurai.speedy.interfaces.query.BinaryCondition;
+import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
 import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 import com.github.silent.samurai.speedy.metadata.EntityBuilder;
@@ -441,14 +443,143 @@ class PolicyEngineTest {
         assertEquals("ownerId", binaryCondition.getField().getMetadataForParsing().getOutputPropertyName());
     }
 
+    /// Without a restriction the keys and the number of all rows would be disclosed.
     @Test
-    void rowVisibilityConditions_unresolvableVariable_bailsOutToNoRestriction() throws NotFoundException {
+    void rowVisibilityConditions_undecidedCondition_findsNoRow() throws NotFoundException {
         EntityMetadata employee = employeeMetadata();
-        SpeedyPolicy conditional = new SpeedyPolicy("custom-condition", PolicyEffect.ALLOW,
-                Set.of(PermissionType.READ), "Employee.*",
-                List.of(new QueryCondition(Map.of("ownerId", "${principal.missing}"))));
-        PolicyEngine engine = engineOf(PolicyEffect.DENY, conditional);
 
-        assertTrue(engine.rowVisibilityConditions(employee).isEmpty());
+        for (Map<String, Object> undecided : UNDECIDED) {
+            PolicyEngine engine = engineOf(PolicyEffect.DENY,
+                    conditional(PolicyEffect.ALLOW, PermissionType.READ, "Employee.*", undecided));
+            List<Condition> conditions = engine.rowVisibilityConditions(employee);
+            assertEquals(1, conditions.size(), undecided.toString());
+            assertFindsNoRow(conditions.get(0));
+        }
+    }
+
+    /// Another rule still finds its rows, and so does another part of the same condition.
+    @Test
+    void rowVisibilityConditions_leaveOutOnlyWhatIsUndecided() throws NotFoundException {
+        EntityMetadata employee = employeeMetadata();
+        Map<String, Object> undecided = Map.of("ownerId", "${principal.missing}");
+        Map<String, Object> decided = Map.of("name", "public");
+
+        for (PolicyEngine engine : List.of(
+                engineOf(PolicyEffect.DENY,
+                        conditional(PolicyEffect.ALLOW, PermissionType.READ, "Employee.*", undecided),
+                        conditional(PolicyEffect.ALLOW, PermissionType.READ, "Employee.*", decided)),
+                engineOf(PolicyEffect.DENY, conditional(PolicyEffect.ALLOW, PermissionType.READ, "Employee.*",
+                        Map.of("$or", List.of(undecided, decided)))))) {
+            BooleanCondition either = assertInstanceOf(BooleanCondition.class,
+                    engine.rowVisibilityConditions(employee).get(0));
+            assertEquals(ConditionOperator.OR, either.getOperator());
+            assertEquals(2, either.getConditions().size());
+            assertFindsNoRow(withoutGroupOfOne(either.getConditions().get(0)));
+            assertEquals("name", assertInstanceOf(BinaryCondition.class, withoutGroupOfOne(either.getConditions().get(1)))
+                    .getField().getFieldMetadata().getOutputPropertyName());
+        }
+    }
+
+    private static final List<Map<String, Object>> UNDECIDED = List.of(
+            Map.of("unknown", "x"),
+            Map.of("ownerId", "${principal.missing}"),
+            Map.of("ownerId", Map.of("$ne", "${principal.missing}")),
+            Map.of("ownerId", Map.of("$gte", "${principal.missing}")),
+            Map.of("ownerId", Map.of("$in", List.of("${principal.id}"))),
+            Map.of("ownerId", Map.of("$nin", List.of("${principal.id}"))),
+            Map.of("ownerId", Map.of("$isnull", false)));
+
+    /// Dropping the rule would be right for an Allow and wrong for a Deny.
+    @Test
+    void undecidedCondition_neverAllowsAndAlwaysDenies() throws NotFoundException {
+        EntityMetadata employee = employeeMetadata();
+        SpeedyEntity row = rowWithOwner(employee, "u1");
+        PolicyTarget name = PolicyTarget.field(employee, employee.getField("name"));
+
+        for (Map<String, Object> undecided : UNDECIDED) {
+            for (PermissionType action : PermissionType.values()) {
+                assertEquals(PolicyEffect.DENY, engineOf(PolicyEffect.DENY,
+                        conditional(PolicyEffect.ALLOW, action, "Employee.*", undecided))
+                        .isAuthorized(action, name, row), action + " " + undecided);
+                assertEquals(PolicyEffect.DENY, engineOf(PolicyEffect.ALLOW,
+                        conditional(PolicyEffect.DENY, action, "Employee.*", undecided))
+                        .isAuthorized(action, name, row), action + " " + undecided);
+            }
+        }
+    }
+
+    /// All conditions of a rule have to be met. One that is not settles it, whatever the others say.
+    @Test
+    void undecidedCondition_doesNotMatterIfAnotherOneIsNotMet() throws NotFoundException {
+        EntityMetadata employee = employeeMetadata();
+        PolicyTarget name = PolicyTarget.field(employee, employee.getField("name"));
+        PolicyEngine engine = engineOf(PolicyEffect.ALLOW, new SpeedyPolicy("deny", PolicyEffect.DENY,
+                Set.of(PermissionType.UPDATE), "Employee.*", List.of(
+                new QueryCondition(Map.of("unknown", "x")), new QueryCondition(Map.of("ownerId", "u1")))));
+
+        assertEquals(PolicyEffect.DENY, engine.isAuthorized(PermissionType.UPDATE, name, rowWithOwner(employee, "u1")));
+        assertEquals(PolicyEffect.ALLOW, engine.isAuthorized(PermissionType.UPDATE, name, rowWithOwner(employee, "u2")));
+    }
+
+    /// A variable set to null has a value, unlike one that is not set.
+    @Test
+    void variableSetToNull_isDecided() throws NotFoundException {
+        EntityMetadata employee = employeeMetadata();
+        PolicyDocument document = new PolicyDocument(PolicyEffect.DENY, List.of(
+                conditional(PolicyEffect.ALLOW, PermissionType.UPDATE, "Employee.*", Map.of("ownerId", "${team}"))));
+        PolicyEngine engine = new PolicyEngine(PolicyBuilder.from(document).variable("team", null).build());
+        SpeedyEntity unowned = new SpeedyEntity(employee);
+        unowned.put("ownerId", SpeedyNull.SPEEDY_NULL);
+
+        assertEquals(PolicyEffect.ALLOW,
+                engine.isAuthorized(PermissionType.UPDATE, PolicyTarget.entity(employee), unowned));
+        assertEquals(PolicyEffect.DENY,
+                engine.isAuthorized(PermissionType.UPDATE, PolicyTarget.entity(employee), rowWithOwner(employee, "u1")));
+    }
+
+    /// Neither below nor above anything, on either side.
+    @Test
+    void emptyValue_meetsNoComparison() throws NotFoundException {
+        MetaModel model = productsInCategories();
+        SpeedyEntity unnamed = product(model, "x", category(model, "c1", "Tools"));
+        unnamed.put("name", SpeedyNull.SPEEDY_NULL);
+
+        for (String operator : List.of("$gt", "$gte", "$lt", "$lte")) {
+            assertFalse(allowsUpdate(unnamed, Map.of("name", Map.of(operator, "m"))), operator);
+            assertFalse(allowsUpdate(unnamed, Map.of("id", Map.of(operator, "$name"))), operator);
+            assertFalse(allowsUpdate(unnamed, Map.of("name", Map.of(operator, "$name"))), operator);
+        }
+        assertFalse(allowsUpdate(unnamed, Map.of("name", Map.of("$between", List.of("a", "z")))));
+        assertFalse(allowsUpdate(unnamed, Map.of("name", Map.of("$matches", "*"))));
+        assertFalse(allowsUpdate(unnamed, Map.of("name", "")));
+        assertTrue(allowsUpdate(unnamed, Map.of("name", "$isnull")));
+        assertTrue(allowsUpdate(unnamed, Map.of("name", Map.of("$ne", "m"))));
+        assertTrue(allowsUpdate(unnamed, Map.of("name", Map.of("$nin", List.of("m")))));
+    }
+
+    @Test
+    void singleValueInPlaceOfAList_isAListOfOne() throws NotFoundException {
+        MetaModel model = productsInCategories();
+        SpeedyEntity hammer = product(model, "Hammer", category(model, "c1", "Tools"));
+
+        assertTrue(allowsUpdate(hammer, Map.of("name", Map.of("$in", "Hammer"))));
+        assertFalse(allowsUpdate(hammer, Map.of("name", Map.of("$in", "Nail"))));
+        assertFalse(allowsUpdate(hammer, Map.of("name", Map.of("$nin", "Hammer"))));
+        assertTrue(allowsUpdate(hammer, Map.of("name", Map.of("$nin", "Nail"))));
+    }
+
+    private static Condition withoutGroupOfOne(Condition condition) {
+        return condition instanceof BooleanCondition group && group.getConditions().size() == 1
+                ? group.getConditions().get(0)
+                : condition;
+    }
+
+    private static void assertFindsNoRow(Condition condition) {
+        BooleanCondition contradiction = assertInstanceOf(BooleanCondition.class, condition);
+        assertEquals(ConditionOperator.AND, contradiction.getOperator());
+        assertEquals(List.of(ConditionOperator.ISNULL, ConditionOperator.ISNOTNULL),
+                contradiction.getConditions().stream().map(Condition::getOperator).toList());
+        assertEquals(List.of("id", "id"), contradiction.getConditions().stream()
+                .map(part -> ((BinaryCondition) part).getField().getFieldMetadata().getOutputPropertyName()).toList());
     }
 }

@@ -17,7 +17,6 @@ import com.github.silent.samurai.speedy.utils.SpeedyEntityUtil;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Pattern;
 
 public final class ConditionEvaluator {
@@ -25,42 +24,40 @@ public final class ConditionEvaluator {
     private ConditionEvaluator() {
     }
 
-    public static boolean evaluate(Condition condition, ConditionContext ctx) {
+    /// What {@code condition} says about the row in {@code ctx}. The comparisons give the answer the SQL of
+    /// the same condition gives, with one exception: an empty value counts as different from any other,
+    /// so {@code $ne} and {@code $nin} are met by it.
+    public static ConditionResult evaluate(Condition condition, ConditionContext ctx) {
         if (condition instanceof BinaryCondition c) {
             return evaluateBinary(c, ctx);
         }
         if (condition instanceof BooleanCondition c) {
             return evaluateBoolean(c, ctx);
         }
-        return false;
+        return ConditionResult.UNDECIDED;
     }
 
-    private static boolean evaluateBinary(BinaryCondition c, ConditionContext ctx) {
-        if (!ctx.hasRow()) {
-            return false;
+    private static ConditionResult evaluateBinary(BinaryCondition c, ConditionContext ctx) {
+        Expression expr = c.getExpression();
+        if (!ctx.hasRow() || ConditionResolver.lacksValue(expr, ctx.variables())) {
+            return ConditionResult.UNDECIDED;
         }
         QueryField field = c.getField();
         SpeedyEntity row = ctx.row();
         if (!row.has(field.getFieldMetadata())) {
-            return false;
+            return ConditionResult.NOT_MET;
         }
-        SpeedyValue fieldValue = valueIn(row, field);
-        ConditionOperator op = c.getOperator();
-        Expression expr = c.getExpression();
-        if (op == ConditionOperator.ISNULL) {
-            return fieldValue == null || fieldValue.isNull();
-        }
-        if (op == ConditionOperator.ISNOTNULL) {
-            return fieldValue != null && !fieldValue.isNull();
-        }
-        SpeedyValue rhs = resolveExpression(expr, ctx);
-        if (comparesOrder(op) && (isEmptyLinkedField(field, fieldValue)
-                || expr instanceof Identifier id && isEmptyLinkedField(id.field(), rhs))) {
-            // A row that links to nothing is neither below nor above any value, just as in the SQL of
-            // the same condition.
+        return ConditionResult.of(isMet(c.getOperator(), valueIn(row, field), resolveExpression(expr, ctx)));
+    }
+
+    private static boolean isMet(ConditionOperator op, SpeedyValue fieldValue, SpeedyValue rhs) {
+        if (comparesOrder(op) && (isEmpty(fieldValue) || isEmpty(rhs))) {
+            // An empty value is neither below nor above another one.
             return false;
         }
         return switch (op) {
+            case ISNULL -> isEmpty(fieldValue);
+            case ISNOTNULL -> !isEmpty(fieldValue);
             case EQ -> PolicyValueEquals.equals(fieldValue, rhs);
             case NEQ -> !PolicyValueEquals.equals(fieldValue, rhs);
             case GT -> compare(fieldValue, rhs) > 0;
@@ -75,8 +72,8 @@ public final class ConditionEvaluator {
         };
     }
 
-    private static boolean isEmptyLinkedField(QueryField field, SpeedyValue value) {
-        return field.isAssociated() && (value == null || value.isNull());
+    private static boolean isEmpty(SpeedyValue value) {
+        return value == null || value.isNull();
     }
 
     private static boolean comparesOrder(ConditionOperator op) {
@@ -112,16 +109,11 @@ public final class ConditionEvaluator {
         return value.asObject().get(linkedField);
     }
 
-    private static boolean evaluateBoolean(BooleanCondition c, ConditionContext ctx) {
-        List<Condition> conditions = c.getConditions();
-        if (conditions.isEmpty()) {
-            return true;
-        }
-        return switch (c.getOperator()) {
-            case AND -> conditions.stream().allMatch(sub -> evaluate(sub, ctx));
-            case OR -> conditions.stream().anyMatch(sub -> evaluate(sub, ctx));
-            default -> false;
-        };
+    private static ConditionResult evaluateBoolean(BooleanCondition c, ConditionContext ctx) {
+        return c.getConditions().stream()
+                .map(sub -> evaluate(sub, ctx))
+                .reduce(c.getOperator() == ConditionOperator.OR ? ConditionResult::or : ConditionResult::and)
+                .orElse(ConditionResult.MET);
     }
 
     private static SpeedyValue resolveExpression(Expression expr, ConditionContext ctx) {
@@ -149,18 +141,11 @@ public final class ConditionEvaluator {
     }
 
     private static SpeedyValue resolveVariable(VariableRef vr, ConditionContext ctx) {
-        Map<String, SpeedyValue> vars = ctx.variables();
-        if (vars != null && vars.containsKey(vr.name())) {
-            return vars.get(vr.name());
-        }
-        return null;
+        return ctx.variables().get(vr.name());
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static int compare(SpeedyValue a, SpeedyValue b) {
-        if (a == null || b == null || a.isNull() || b.isNull()) {
-            return 0;
-        }
         Comparable left = toComparable(a);
         Comparable right = toComparable(b);
         if (left == null || right == null) {
@@ -188,10 +173,11 @@ public final class ConditionEvaluator {
     }
 
     private static boolean inCollection(SpeedyValue value, SpeedyValue rhs) {
-        if (rhs == null || !rhs.isCollection()) {
+        if (rhs == null) {
             return false;
         }
-        Collection<SpeedyValue> items = rhs.asCollection();
+        // As in a query, a single value is a list of one.
+        Collection<SpeedyValue> items = rhs.isCollection() ? rhs.asCollection() : List.of(rhs);
         for (SpeedyValue item : items) {
             if (PolicyValueEquals.equals(value, item)) {
                 return true;
@@ -201,20 +187,11 @@ public final class ConditionEvaluator {
     }
 
     private static boolean between(SpeedyValue value, SpeedyValue rhs) {
-        if (rhs == null || !rhs.isCollection()) {
-            return false;
-        }
-        List<SpeedyValue> items = List.copyOf(rhs.asCollection());
-        if (items.size() != 2) {
-            return false;
-        }
-        return compare(value, items.get(0)) >= 0 && compare(value, items.get(1)) <= 0;
+        List<SpeedyValue> bounds = List.copyOf(rhs.asCollection());
+        return isMet(ConditionOperator.GTE, value, bounds.get(0)) && isMet(ConditionOperator.LTE, value, bounds.get(1));
     }
 
     private static boolean patternMatch(SpeedyValue value, SpeedyValue rhs) {
-        if (value == null || rhs == null) {
-            return false;
-        }
         String text = textOf(value);
         String pattern = textOf(rhs);
         String regex = globToRegex(pattern);
