@@ -7,6 +7,8 @@ import com.github.silent.samurai.speedy.enums.SpeedyEndpoint;
 import com.github.silent.samurai.speedy.interfaces.SpeedyConstants;
 import com.github.silent.samurai.speedy.utils.CommonUtil;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +18,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.util.List;
+import java.util.UUID;
+
+import static com.github.silent.samurai.speedy.policy.PolicyBuilder.allowByDefault;
 import static com.github.silent.samurai.speedy.policy.PolicyBuilder.denyByDefault;
 import static com.github.silent.samurai.speedy.policy.PolicyConditions.fieldEquals;
 import static com.github.silent.samurai.speedy.policy.PolicyConditions.variable;
@@ -79,6 +85,43 @@ class OwnerScopedRowPolicyTest {
         JsonNode payload = responseBody(result).path("payload");
         for (JsonNode document : payload) {
             assertNotEquals(otherOwnerRowId, document.path("id").asText());
+        }
+    }
+
+    /// The caller may read every title, but only the documents they own. A filter that starts with
+    /// {@code $or} finds no other documents than the same filter without it.
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"title\":{\"$matches\":\"*RUN\"}}",
+            "{\"$and\":[{\"title\":{\"$matches\":\"*RUN\"}}]}",
+            "{\"$or\":[{\"title\":{\"$matches\":\"*RUN\"}}]}",
+            "{\"$or\":[{\"title\":\"own-RUN\"},{\"title\":\"other-RUN\"}]}"
+    })
+    void aFilterDoesNotFindRowsOwnedByOtherPrincipals(String filter) throws Exception {
+        String run = UUID.randomUUID().toString();
+        String ownRowId = createScratchDocument("own-" + run, "owner-" + run);
+        createScratchDocument("other-" + run, "somebody-else-" + run);
+
+        for (PolicyBuilder policy : List.of(
+                denyByDefault().allow("read-titles", PermissionType.READ, "Document.title"),
+                allowByDefault())) {
+            SpeedyAuthContext authContext = policy
+                    .allow("read-own-documents", PermissionType.READ, "Document.*", fieldEquals("owner", "owner-" + run))
+                    .build();
+            mvc.perform(post(operationUrl("Document", SpeedyEndpoint.QUERY))
+                            .with(withPolicy(authContext))
+                            .content("{\"$where\":" + filter.replace("RUN", run) + "}")
+                            .contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.payload.length()").value(1))
+                    .andExpect(jsonPath("$.payload[0].id").value(ownRowId))
+                    .andExpect(jsonPath("$.totalCount").value(1));
+            mvc.perform(post(operationUrl("Document", SpeedyEndpoint.QUERY))
+                            .with(withPolicy(authContext))
+                            .content("{\"$select\":[\"$count\"],\"$where\":" + filter.replace("RUN", run) + "}")
+                            .contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.count").value(1));
         }
     }
 

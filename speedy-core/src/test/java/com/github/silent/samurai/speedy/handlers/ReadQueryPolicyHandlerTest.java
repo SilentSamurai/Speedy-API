@@ -2,6 +2,7 @@ package com.github.silent.samurai.speedy.handlers;
 
 import com.github.silent.samurai.speedy.context.SpeedyContext;
 import com.github.silent.samurai.speedy.enums.ColumnType;
+import com.github.silent.samurai.speedy.enums.ConditionOperator;
 import com.github.silent.samurai.speedy.enums.PermissionType;
 import com.github.silent.samurai.speedy.exceptions.BadRequestException;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
@@ -172,6 +173,21 @@ class ReadQueryPolicyHandlerTest {
         assertEquals(Set.of(), everything.getResponseSelect());
     }
 
+    /// A filter that starts with {@code $or} lists alternatives. The rule about rows is not one of them.
+    @Test
+    void aRowRuleAppliesOnTopOfAFilterThatStartsWithOr() throws Exception {
+        SpeedyPolicy[] rules = {allow("Product.description"), allowRows("Product.*")};
+
+        for (String operator : List.of("$or", "$and")) {
+            BooleanCondition where = process("Product", where(Map.of(operator,
+                    List.of(Map.of("description", "red"), Map.of("description", "blue")))), rules).getWhere();
+
+            assertEquals(ConditionOperator.AND, where.getOperator());
+            BinaryCondition rowRule = (BinaryCondition) where.getConditions().get(where.getConditions().size() - 1);
+            assertEquals("name", rowRule.getField().getFieldMetadata().getOutputPropertyName());
+        }
+    }
+
     private static Map<String, Object> where(Map<String, Object> condition) {
         return Map.of("$where", condition);
     }
@@ -195,6 +211,11 @@ class ReadQueryPolicyHandlerTest {
     private static SpeedyPolicy denyRows(String resource, String field) {
         return new SpeedyPolicy("deny-rows-" + resource, PolicyEffect.DENY, Set.of(PermissionType.READ), resource,
                 List.of(new QueryCondition(Map.of(field, "secret"))));
+    }
+
+    private static SpeedyPolicy allowRows(String resource) {
+        return new SpeedyPolicy("allow-rows-" + resource, PolicyEffect.ALLOW, Set.of(PermissionType.READ), resource,
+                List.of(new QueryCondition(Map.of("name", "mine"))));
     }
 
     private static void assertRefused(String field, Map<String, Object> body, SpeedyPolicy... rules) {

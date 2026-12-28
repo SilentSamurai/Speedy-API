@@ -1,6 +1,7 @@
 package com.github.silent.samurai.speedy.handlers;
 
 import com.github.silent.samurai.speedy.context.SpeedyContext;
+import com.github.silent.samurai.speedy.enums.ConditionOperator;
 import com.github.silent.samurai.speedy.enums.PermissionType;
 import com.github.silent.samurai.speedy.exceptions.BadRequestException;
 import com.github.silent.samurai.speedy.exceptions.ForbiddenException;
@@ -17,6 +18,7 @@ import com.github.silent.samurai.speedy.interfaces.query.OrderBy;
 import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 import com.github.silent.samurai.speedy.interfaces.query.SpeedyQuery;
 import com.github.silent.samurai.speedy.models.SpeedyQueryImpl;
+import com.github.silent.samurai.speedy.models.conditions.BooleanConditionImpl;
 import com.github.silent.samurai.speedy.policy.PolicyEngine;
 import com.github.silent.samurai.speedy.policy.PolicyTarget;
 import com.github.silent.samurai.speedy.policy.condition.ConditionFields;
@@ -96,10 +98,24 @@ public class ReadQueryPolicyHandler implements Handler {
         }
     }
 
+    /// Every row has to meet the caller's filter and the row rules. A filter that starts with
+    /// {@code $or} is a group of alternatives, so the rules must not go into it: a row would then only
+    /// have to meet one of them.
     private void injectRowVisibility(PolicyEngine engine, EntityMetadata entityMetadata, SpeedyQuery query) {
-        for (Condition condition : engine.rowVisibilityConditions(entityMetadata)) {
-            query.getWhere().addSubCondition(condition);
+        List<Condition> rowRules = engine.rowVisibilityConditions(entityMetadata);
+        if (rowRules.isEmpty()) {
+            return;
         }
+        BooleanCondition where = query.getWhere();
+        if (where == null || where.getOperator() != ConditionOperator.AND) {
+            BooleanCondition all = new BooleanConditionImpl(ConditionOperator.AND);
+            if (where != null) {
+                all.addSubCondition(where);
+            }
+            where = all;
+            ((SpeedyQueryImpl) query).setWhere(where);
+        }
+        rowRules.forEach(where::addSubCondition);
     }
 
     private void resolveVariables(PolicyEngine engine, SpeedyQuery query) throws SpeedyHttpException {
