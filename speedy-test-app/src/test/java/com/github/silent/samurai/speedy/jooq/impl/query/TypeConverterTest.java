@@ -365,6 +365,19 @@ class TypeConverterTest {
         assertNull(converter.toColumnType(new SpeedyInt(1L), name), "clients see a name");
     }
 
+    /// Postgres does not compare a number with a text.
+    @Test
+    void aPlainValueGetsTheTypeOfTheEnumColumn() {
+        FieldMetadata number = new CustomField(ColumnType.INTEGER, ValueType.ENUM_ORD, EnumMode.ORDINAL, EnumMode.ORDINAL, true);
+        assertEquals(1L, converter.toColumnType(new SpeedyText("1"), number));
+        assertEquals(9L, converter.toColumnType(new SpeedyInt(9L), number));
+        assertNull(converter.toColumnType(new SpeedyText("BETA"), number));
+
+        FieldMetadata name = new CustomField(ColumnType.VARCHAR, ValueType.ENUM, EnumMode.STRING, EnumMode.STRING, true);
+        assertEquals("BETA", converter.toColumnType(new SpeedyText("BETA"), name));
+        assertEquals("1", converter.toColumnType(new SpeedyInt(1L), name));
+    }
+
     /// Stores the first letter, and takes an empty text for no value.
     private static FieldMetadata storedAsLetter(ValueType valueType, EnumMode seenByClients) {
         DynamicEnum letters = DynamicEnum.of(TestEnum.class).storedAs(new DynamicEnum.Storage() {

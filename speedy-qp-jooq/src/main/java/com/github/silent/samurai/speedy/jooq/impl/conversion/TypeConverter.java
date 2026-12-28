@@ -87,12 +87,34 @@ public class TypeConverter {
 
     /// Rules and URLs carry an enum as a plain number or text, so only what the value says counts, not
     /// its type. {@code PolicyValueEquals} compares it with a loaded row in the same way.
-    private static Optional<DynamicEnum.Variant> findVariant(SpeedyValue speedyValue, FieldMetadata fieldMetadata) {
+    ///
+    /// @return null, which compares equal to nothing, if no row can have the value
+    private Object encodeEnum(SpeedyValue speedyValue, FieldMetadata fieldMetadata) {
         String seenByClients = switch (speedyValue.getValueType()) {
             case INT, ENUM_ORD -> String.valueOf(speedyValue.asInt());
             case TEXT, ENUM -> speedyValue.asText();
             default -> null;
         };
+        if (seenByClients == null) {
+            return null;
+        }
+        if (isTranslatedEnum(fieldMetadata)) {
+            return findVariant(seenByClients, fieldMetadata)
+                    .map(variant -> toStoredEnum(variant, fieldMetadata))
+                    .orElse(null);
+        }
+        // Not only variants: a rule may ask for less than the number after the last one.
+        if (fieldMetadata.getStoredEnumMode() == EnumMode.STRING) {
+            return encodeEnumName(seenByClients, fieldMetadata.getColumnType());
+        }
+        try {
+            return encodeEnumCode(Long.valueOf(seenByClients), fieldMetadata.getColumnType());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static Optional<DynamicEnum.Variant> findVariant(String seenByClients, FieldMetadata fieldMetadata) {
         boolean byCode = fieldMetadata.getOperationalEnumMode() == EnumMode.ORDINAL;
         return fieldMetadata.getDynamicEnum().values().stream()
                 .filter(variant -> (byCode ? String.valueOf(variant.code()) : variant.name()).equals(seenByClients))
@@ -224,11 +246,8 @@ public class TypeConverter {
     public Object toColumnType(SpeedyValue speedyValue, FieldMetadata fieldMetadata) {
         ColumnType columnType = fieldMetadata.getColumnType();
 
-        if (isTranslatedEnum(fieldMetadata) && !speedyValue.isNull()) {
-            // Without a variant the value is in no row, and null compares equal to nothing.
-            return findVariant(speedyValue, fieldMetadata)
-                    .map(variant -> toStoredEnum(variant, fieldMetadata))
-                    .orElse(null);
+        if (fieldMetadata.isEnum() && !speedyValue.isNull()) {
+            return encodeEnum(speedyValue, fieldMetadata);
         }
 
         return switch (speedyValue.getValueType()) {
@@ -241,8 +260,6 @@ public class TypeConverter {
                 if (encoded != null) yield encoded;
                 yield ((SpeedyText) speedyValue).asText();
             }
-            case ENUM -> encodeEnumName(speedyValue.asEnum(), columnType);
-            case ENUM_ORD -> encodeEnumCode(speedyValue.asEnumOrd(), columnType);
             case INT -> {
                 SpeedyInt speedyInt = (SpeedyInt) speedyValue;
                 Object encoded = encode(columnType, speedyInt);
@@ -267,7 +284,7 @@ public class TypeConverter {
             case TIME -> encodeOrThrow(columnType, (SpeedyTime) speedyValue);
             case DATE_TIME -> encodeOrThrow(columnType, (SpeedyDateTime) speedyValue);
             case ZONED_DATE_TIME -> encodeOrThrow(columnType, (SpeedyZonedDateTime) speedyValue);
-            case OBJECT, COLLECTION ->
+            case ENUM, ENUM_ORD, OBJECT, COLLECTION ->
                     throw new RuntimeException("Cannot convert from " + speedyValue + " to " + columnType);
             case NULL -> null;
         };
