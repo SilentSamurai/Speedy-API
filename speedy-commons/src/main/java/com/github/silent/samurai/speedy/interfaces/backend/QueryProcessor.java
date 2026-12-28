@@ -1,14 +1,18 @@
 package com.github.silent.samurai.speedy.interfaces.backend;
 
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
+import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
+import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.QueryResult;
 import com.github.silent.samurai.speedy.interfaces.query.SpeedyQuery;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.SpeedyEntityKey;
 
 import java.math.BigInteger;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -32,6 +36,19 @@ public interface QueryProcessor {
     default Optional<SpeedyEntity> fetchByKey(SpeedyEntityKey entityKey) throws SpeedyHttpException {
         throw new UnsupportedOperationException(
                 "fetchByKey not supported by this QueryProcessor"
+        );
+    }
+
+    /// Fetches the rows that {@code foreignKeys} of {@code association} point to, each under the
+    /// foreign key that was asked for. A foreign key that points to no row is missing in the result.
+    /// The values have the form {@code SpeedyEntityUtil.foreignKeyOf} gives them. Policy conditions on
+    /// linked fields are decided on these rows. Default throws; {@code DefaultQueryProcessor} provides
+    /// the real implementation.
+    default Map<SpeedyValue, SpeedyEntity> fetchLinked(FieldMetadata association,
+                                                       Collection<SpeedyValue> foreignKeys)
+            throws SpeedyHttpException {
+        throw new UnsupportedOperationException(
+                "fetchLinked not supported by this QueryProcessor"
         );
     }
 

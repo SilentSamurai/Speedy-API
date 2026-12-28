@@ -4,15 +4,15 @@ import com.github.silent.samurai.speedy.enums.ConditionOperator;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
-import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
+import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 import com.github.silent.samurai.speedy.serialization.MapStructureReader;
 import com.github.silent.samurai.speedy.serialization.StructureToQuery;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /// A row-level ABAC condition: a raw {@code Map} spec parsed lazily, on first use against the
 /// entity it's evaluated for, by {@link StructureToQuery} — the same {@code $or}/{@code $and}/
@@ -62,8 +62,8 @@ public class QueryCondition {
     /// {@code $field} operand counts while literals and {@code ${variable}} references do not. Used
     /// to enforce that a field cannot silently gate a write the caller can't otherwise read (see
     /// {@code PolicyEngine#writeConditionFields}).
-    public Set<FieldMetadata> referencedFields(EntityMetadata entityMetadata) throws SpeedyHttpException {
-        return ConditionFields.referencedBy(ensureParsed(entityMetadata));
+    public List<QueryField> referencedFields(EntityMetadata entityMetadata) throws SpeedyHttpException {
+        return ConditionFields.pathsIn(ensureParsed(entityMetadata));
     }
 
     private Condition ensureParsed(EntityMetadata entityMetadata) throws SpeedyHttpException {

@@ -68,8 +68,10 @@ allow-by-default document.
 (as `read-invoice-owner` grants above). Otherwise the write's success/failure would leak that field's values for
 rows the caller cannot read. A conditional read `DENY` on the whole entity hides the field on some rows, so then it does
 not count as readable. This covers both sides of a comparison, so a `$field` operand counts too. A caller lacking that
-read grant is refused before any row is touched. `CREATE` conditions are exempt: they test only the caller's own
-submitted values, which reveal nothing new.
+read grant is refused before any row is touched. For a [linked field](#rules-on-linked-fields) such as `category.name`,
+both the field on the linked entity and the association must be readable. `CREATE` conditions on the entity's own fields
+are exempt: they test only the caller's own submitted values, which reveal nothing new. A `CREATE` condition on a linked
+field tests a stored row, so that field must be readable there too, unless it is the primary key.
 
 ## Policy Format
 
@@ -139,6 +141,33 @@ SpeedyPolicy editableStates = new SpeedyPolicy(
                 "status", Map.of("$in", List.of("DRAFT", "REVIEW"))
         ))));
 ```
+
+### Rules on linked fields
+
+A condition may test a field of a row the entity links to, one level deep, just as a query may:
+
+```java
+SpeedyPolicy updateOpenCategories = new SpeedyPolicy(
+        "update-open-categories",
+        PolicyEffect.ALLOW,
+        Set.of(PermissionType.UPDATE),
+        "Product.*",
+        List.of(new QueryCondition(Map.of("category.name", "open"))));
+```
+
+`category.name` is always the name of the category, never that of the product. Speedy loads the linked rows a rule needs
+together, not one by one, also for a whole page of results or a bulk write. Some details:
+
+- On `CREATE`, the category is the one stored under the submitted key. Other values the request sends along for it, as in
+  `"category": {"id": "7", "name": "open"}`, are ignored.
+- If the row links to nothing, or to a row that does not exist, all linked fields are empty: `$isnull` matches, and
+  `$gt`, `$gte`, `$lt`, `$lte`, `$between` and `$matches` do not.
+- `category` alone stands for the key of the category, so `Map.of("category", "7")` works too.
+- A read rule applies in the same way to rows that `$expand` adds to the response.
+- A conditional `READ` allow becomes part of the query, and a query cannot use `$in` or `$nin` on a linked field: every
+  read would fail with `400`. Use `$or` there.
+
+### Variables
 
 The variable names in the map supplied to `SpeedyAuthContext` must exactly match the references in a condition—for
 example, `"principal.id"` for `${principal.id}`. Resolve them only from trusted server-side identity data.
@@ -274,9 +303,9 @@ gate as well as field- and row-level checks:
 | Operation | Policy behavior |
 | --- | --- |
 | Read / query | An action with no possible `ALLOW` is rejected with `403`. An unconditional `DENY` for `Entity` or `Entity.*` also rejects the request before returning rows or counts. Field-level READ grants/denies are always unconditional — they never depend on row data — so a field is either included on every row it's checked against or omitted from all of them; primary-key fields are always emitted so a returned row keeps its identity. |
-| Read row conditions | Only whole-entity (`Entity` / `Entity.*`) conditional `READ` allows are translated into the query `WHERE` clause before paging and `totalCount`; conditions from different allow rules are OR-combined. A condition on a field-specific selector never affects row visibility. A conditional deny is not translated: the rows it matches stay in the result with only their primary key. An unconditional read allow, or a condition that cannot be translated, leaves SQL unrestricted, but per-row field filtering remains in force. |
+| Read row conditions | Only whole-entity (`Entity` / `Entity.*`) conditional `READ` allows are translated into the query `WHERE` clause before paging and `totalCount`; conditions from different allow rules are OR-combined. A condition on a field-specific selector never affects row visibility. A conditional deny is not translated: the rows it matches stay in the result with only their primary key. `$select` does not change what a rule decides: a field it tests is loaded even if the request does not select it, but not returned. An unconditional read allow, or a condition that cannot be translated, leaves SQL unrestricted, but per-row field filtering remains in force. |
 | Filters and ordering | A referenced field must be readable on **every** row. A conditional allow cannot make a field filterable or sortable, and a conditional deny on the whole entity makes every field but the primary key unusable, because the result would disclose what hidden rows hold. A path such as `category.name` needs both the field on the associated entity and the association (`Product.category`) to be readable, because it also tells which category a row has. This check covers the right-hand side of a `$field` reference too. |
-| Create | The entity must permit `CREATE`, and every supplied writable field must be allowed for the submitted entity. A denied field returns `403 Forbidden`. Whether a submitted primary key already exists is only checked, and reported, after that. |
+| Create | The entity must permit `CREATE`, and every supplied writable field must be allowed for the submitted entity. A rule on a linked field is decided on the stored linked row. A denied field returns `403 Forbidden`. Whether a submitted primary key already exists is only checked, and reported, after that. |
 | Update | The entity must permit `UPDATE`, and every supplied writable (non-key) field is evaluated against the target row's current persisted state. The primary key only identifies the row and does not need `UPDATE` permission. This supports rules such as “update only records I own.” A denied field returns `403 Forbidden`, and so does a request without any writable field for a row in which the caller may not update anything. |
 | Replace | `PUT` must be permitted by both `@SpeedyAction(REPLACE)` and `PermissionType.REPLACE`. Its writable fields are evaluated against the target row's current persisted state, just as for update. That includes the nullable fields the request **omits**, because PUT resets them to null: without permission for one of them the request returns `403`. The `@SpeedyETag` field and fields PUT leaves alone need no grant. `UPDATE`/PATCH permission does not grant replace access. |
 | Delete | The entity must permit `DELETE`; Speedy loads the target row and evaluates its conditions before deleting it. A denied row returns `403 Forbidden`. |

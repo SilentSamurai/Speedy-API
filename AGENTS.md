@@ -59,6 +59,10 @@ The operation chains, without the no-op `HeadHandler` and `TailHandler` at eithe
 the caller may know: static gate, then request policy, then database lookups. A write that returns the row is also a
 read, so its chain ends with `ReadFieldFilterHandler`.
 
+**Rows go to the policy through `PolicyRows`.** A row holds only the key of what it links to. `PolicyRows` adds the linked
+rows that rules test, always from the database, because in a create request the caller could make them up. Handlers that
+decide about rows must use it instead of handing the plain row to `PolicyEngine.isAuthorized`.
+
 **Handler responsibilities:**
 
 | Handler                            | What it does |
@@ -71,7 +75,7 @@ read, so its chain ends with `ReadFieldFilterHandler`.
 | `SpeedyActionCheckHandler`         | Static `@SpeedyAction` gate, parameterized by `PermissionType`. |
 | `ReadQueryPolicyHandler`           | Read policy before the query runs: entity gate, fields used in filters and sorting, injected row conditions. |
 | `ReadFieldFilterHandler`           | Read policy on the response: drops fields the caller may not read. |
-| `CreateRequestPolicyHandler`       | Entity and field policy for the submitted values. |
+| `CreateRequestPolicyHandler`       | Entity and field policy for the submitted values, and for the stored rows they link to if a rule tests one (`category.name`). |
 | `WriteRequestPolicyHandler`        | Policy for PATCH/PUT/DELETE that needs no row. |
 | `UpdateAuthorizationPreflight`     | PATCH/PUT policy against the stored rows, including the fields a PUT clears. |
 | `DeleteRowPolicyPreflightHandler`  | DELETE policy against the stored rows. |

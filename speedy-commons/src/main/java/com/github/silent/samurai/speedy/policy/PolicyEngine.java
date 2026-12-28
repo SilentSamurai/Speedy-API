@@ -4,10 +4,10 @@ import com.github.silent.samurai.speedy.enums.ConditionOperator;
 import com.github.silent.samurai.speedy.enums.PermissionType;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
-import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.KeyFieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
+import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 import com.github.silent.samurai.speedy.models.SpeedyEntity;
 import com.github.silent.samurai.speedy.models.conditions.BooleanConditionImpl;
 import com.github.silent.samurai.speedy.policy.condition.ConditionContext;
@@ -17,13 +17,13 @@ import com.github.silent.samurai.speedy.policy.model.PolicyEffect;
 import com.github.silent.samurai.speedy.policy.model.SpeedyPolicy;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import lombok.Getter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /// The per-request decision core, built once from the {@link SpeedyAuthContext} a request resolved
 /// (see {@code ISpeedyConfiguration.authContextPerReq()}). {@code DefaultSpeedyEngine} always
@@ -57,6 +57,8 @@ import java.util.Set;
 ///   rows come back — row visibility and field visibility are fully independent.
 public class PolicyEngine {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(PolicyEngine.class);
+
     private final PolicyDocument document;
     @Getter
     private final Map<String, SpeedyValue> variables;
@@ -78,6 +80,9 @@ public class PolicyEngine {
     /// governs. For a READ field-level question, a rule whose only matching selector is
     /// field-specific never applies if it carries conditions — field visibility is unconditional;
     /// only a whole-entity rule's condition may gate on row data.
+    ///
+    /// A condition may read a linked row, as in {@code category.name}. {@code row} must then hold that
+    /// linked row, not only its key; see {@link #rowConditionFields}.
     public PolicyEffect isAuthorized(PermissionType action, PolicyTarget target, SpeedyEntity row) {
         boolean denyIfHiddenOnSomeRows = action == PermissionType.READ && target.field() != null && row == null;
         return decide(action, target, row, denyIfHiddenOnSomeRows);
@@ -176,10 +181,10 @@ public class PolicyEngine {
     /// able to read the field plainly; {@code WriteRequestPolicyHandler} enforces that using this
     /// list. Depends only on the policy document, never on a row, so the check it drives is constant
     /// per caller and cannot itself become an oracle.
-    public Set<FieldMetadata> writeConditionFields(EntityMetadata entity, PermissionType action)
+    public List<QueryField> writeConditionFields(EntityMetadata entity, PermissionType action)
             throws SpeedyHttpException {
         String entityName = entity.getName();
-        Set<FieldMetadata> fields = new LinkedHashSet<>();
+        List<QueryField> fields = new ArrayList<>();
         for (SpeedyPolicy rule : document.speedyPolicies()) {
             if (!rule.getActions().contains(action)) {
                 continue;
@@ -189,6 +194,32 @@ public class PolicyEngine {
             }
             for (QueryCondition condition : rule.conditions()) {
                 fields.addAll(condition.referencedFields(entity));
+            }
+        }
+        return fields;
+    }
+
+    /// The fields the row conditions of {@code action} rules read when they decide about a row of
+    /// {@code entity}: what a row must hold before it is handed to {@link #isAuthorized}. Leaves out
+    /// the conditions that never take part in that decision: one that does not fit the entity, and for
+    /// READ one on a field-specific selector.
+    public List<QueryField> rowConditionFields(EntityMetadata entity, PermissionType action) {
+        String entityName = entity.getName();
+        List<QueryField> fields = new ArrayList<>();
+        for (SpeedyPolicy rule : document.speedyPolicies()) {
+            boolean decidesAboutRows = action == PermissionType.READ
+                    ? hasWholeEntityResourceMatch(rule, entityName)
+                    : resourceMatches(rule, entityName, null);
+            if (!decidesAboutRows || !rule.getActions().contains(action)) {
+                continue;
+            }
+            for (QueryCondition condition : rule.conditions()) {
+                try {
+                    fields.addAll(condition.referencedFields(entity));
+                } catch (SpeedyHttpException e) {
+                    // Never satisfied, see QueryCondition.isSatisfied: it reads nothing.
+                    LOGGER.debug("Policy condition of rule '{}' does not fit entity '{}'", rule.id(), entityName, e);
+                }
             }
         }
         return fields;

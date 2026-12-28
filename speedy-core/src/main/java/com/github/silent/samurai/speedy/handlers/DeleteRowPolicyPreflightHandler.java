@@ -37,8 +37,10 @@ public class DeleteRowPolicyPreflightHandler implements Handler {
         PolicyEngine engine = context.find(PolicyEngine.class)
                 .orElseThrow(() -> new InternalServerError("Policy engine is required"));
 
+        PolicyRows rows = PolicyRows.load(context, PermissionType.DELETE, existingEntities.byKey().values());
+
         for (SpeedyEntityKey key : body.getKeys()) {
-            SpeedyEntity row = existingEntities.get(key);
+            SpeedyEntity row = rows.of(existingEntities.get(key));
             if (engine.isAuthorized(PermissionType.DELETE, PolicyTarget.entity(entityMetadata), row)
                     == PolicyEffect.DENY) {
                 throw new ForbiddenException("delete not allowed for " + entityMetadata.getName());

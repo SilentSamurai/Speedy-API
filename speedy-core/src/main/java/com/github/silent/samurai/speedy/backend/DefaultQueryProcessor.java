@@ -6,10 +6,12 @@ import com.github.silent.samurai.speedy.exceptions.PreconditionFailedException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpRuntimeException;
 import com.github.silent.samurai.speedy.helpers.MetadataUtil;
+import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.backend.ExpectedVersion;
 import com.github.silent.samurai.speedy.interfaces.backend.QueryProcessor;
 import com.github.silent.samurai.speedy.interfaces.backend.SpeedyBackend;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
+import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.KeyFieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.QueryResult;
 import com.github.silent.samurai.speedy.interfaces.query.SpeedyQuery;
@@ -89,6 +91,17 @@ public class DefaultQueryProcessor implements QueryProcessor {
                 return Optional.empty();
             }
             return Optional.of(recordToSpeedy.fromRow(rows.get(0), entityKey.getMetadata(), Set.of()));
+        } catch (Exception e) {
+            throw wrap("Invalid Request", e);
+        }
+    }
+
+    @Override
+    public Map<SpeedyValue, SpeedyEntity> fetchLinked(FieldMetadata association,
+                                                      Collection<SpeedyValue> foreignKeys)
+            throws SpeedyHttpException {
+        try {
+            return recordToSpeedy.linkedRows(association, foreignKeys);
         } catch (Exception e) {
             throw wrap("Invalid Request", e);
         }

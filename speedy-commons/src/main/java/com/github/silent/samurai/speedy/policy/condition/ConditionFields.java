@@ -1,6 +1,5 @@
 package com.github.silent.samurai.speedy.policy.condition;
 
-import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.BinaryCondition;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
@@ -8,9 +7,7 @@ import com.github.silent.samurai.speedy.interfaces.query.Identifier;
 import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 /// The fields whose stored values decide a condition's outcome.
 ///
@@ -24,18 +21,9 @@ public final class ConditionFields {
     }
 
     /// Fields on either side of every comparison in {@code condition}, in encounter order. A field
-    /// reached through an association is reported as the associated entity's field. Literals and
-    /// {@code ${variable}} operands read no field. Empty for a {@code null} condition.
-    public static Set<FieldMetadata> referencedBy(Condition condition) {
-        Set<FieldMetadata> fields = new LinkedHashSet<>();
-        for (QueryField field : pathsIn(condition)) {
-            fields.add(field.getMetadataForParsing());
-        }
-        return fields;
-    }
-
-    /// The same fields as {@link #referencedBy}, each with the association it was reached through, for
-    /// checks that also have to cover the association itself.
+    /// reached through an association comes with that association, because a check on one usually has
+    /// to cover the other too. Literals and {@code ${variable}} operands read no field. Empty for a
+    /// {@code null} condition.
     public static List<QueryField> pathsIn(Condition condition) {
         List<QueryField> paths = new ArrayList<>();
         collect(condition, paths);

@@ -12,9 +12,11 @@ import com.github.silent.samurai.speedy.interfaces.query.SpeedyQuery;
 import com.github.silent.samurai.speedy.models.conditions.BooleanConditionImpl;
 import com.github.silent.samurai.speedy.models.orderby.OrderByImpl;
 import com.github.silent.samurai.speedy.parser.ConditionFactory;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -35,6 +37,10 @@ public class SpeedyQueryImpl implements SpeedyQuery {
     private PageInfoImpl pageInfo = new PageInfoImpl();
     private Set<String> expand = new LinkedHashSet<>();
     private Set<String> select = new LinkedHashSet<>();
+    /// What the caller selected, kept once {@link #loadAlso} adds to {@link #select}.
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private Set<String> requestedSelect;
     private boolean countRequest = false;
     private String responseFormat;
     private int maxPageSize = 1000;
@@ -81,6 +87,23 @@ public class SpeedyQueryImpl implements SpeedyQuery {
 
     public void addSelect(String select) {
         this.select.add(select);
+    }
+
+    /// Loads {@code fields} as well, without returning them. Has no effect without a selection, which
+    /// loads every field already.
+    public void loadAlso(Collection<String> fields) {
+        if (select.isEmpty()) {
+            return;
+        }
+        if (requestedSelect == null) {
+            requestedSelect = new LinkedHashSet<>(select);
+        }
+        select.addAll(fields);
+    }
+
+    @Override
+    public Set<String> getResponseSelect() {
+        return requestedSelect == null ? select : requestedSelect;
     }
 
     public void addFormat(String format) {

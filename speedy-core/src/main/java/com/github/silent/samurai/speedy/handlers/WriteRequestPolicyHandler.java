@@ -7,8 +7,7 @@ import com.github.silent.samurai.speedy.exceptions.InternalServerError;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.Handler;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
-import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
-import com.github.silent.samurai.speedy.interfaces.metadata.KeyFieldMetadata;
+import com.github.silent.samurai.speedy.interfaces.query.QueryField;
 import com.github.silent.samurai.speedy.parser.SpeedyUriContext;
 import com.github.silent.samurai.speedy.policy.PolicyEngine;
 import com.github.silent.samurai.speedy.policy.PolicyTarget;
@@ -47,15 +46,11 @@ public class WriteRequestPolicyHandler implements Handler {
 
     private void enforceConditionFieldReadability(PolicyEngine engine, EntityMetadata entityMetadata)
             throws SpeedyHttpException {
-        for (FieldMetadata field : engine.writeConditionFields(entityMetadata, permission)) {
-            if (field instanceof KeyFieldMetadata) {
-                continue;
-            }
-            if (engine.isAuthorized(PermissionType.READ, PolicyTarget.field(entityMetadata, field), null)
-                    != PolicyEffect.ALLOW) {
-                throw new ForbiddenException("Field '" + field.getOutputPropertyName()
-                        + "' is used in a policy " + permission.name().toLowerCase()
-                        + " condition but is not readable");
+        for (QueryField field : engine.writeConditionFields(entityMetadata, permission)) {
+            ConditionFieldAccess.requireReadable(engine, field.getFieldMetadata(), permission);
+            if (field.isAssociated()) {
+                // The outcome tells which row is linked, and what that row holds.
+                ConditionFieldAccess.requireReadable(engine, field.getAssociatedFieldMetadata(), permission);
             }
         }
     }
