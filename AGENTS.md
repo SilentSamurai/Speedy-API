@@ -68,6 +68,9 @@ them with the caller's filter by AND, also if that filter starts with `$or`.
 rows that rules test, always from the database, because in a create request the caller could make them up. Handlers that
 decide about rows must use it instead of handing the plain row to `PolicyEngine.isAuthorized`.
 
+**Rule values take the type of the field.** The same rule becomes part of a query for a read, and is checked on a loaded row
+for a write. Both get its values from `ComparedValue`, so that they decide the same. Never compare a number as text.
+
 **Handler responsibilities:**
 
 | Handler                            | What it does |

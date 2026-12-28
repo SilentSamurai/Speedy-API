@@ -6,11 +6,7 @@ import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.query.BooleanCondition;
 import com.github.silent.samurai.speedy.interfaces.query.Condition;
-import com.github.silent.samurai.speedy.interfaces.query.Literal;
 import com.github.silent.samurai.speedy.interfaces.query.QueryField;
-import com.github.silent.samurai.speedy.models.SpeedyBoolean;
-import com.github.silent.samurai.speedy.models.conditions.BinaryConditionImpl;
-import com.github.silent.samurai.speedy.models.conditions.BooleanConditionImpl;
 import com.github.silent.samurai.speedy.models.conditions.NormalField;
 import com.github.silent.samurai.speedy.serialization.MapStructureReader;
 import com.github.silent.samurai.speedy.serialization.StructureToQuery;
@@ -67,22 +63,16 @@ public class QueryCondition {
         }
     }
 
-    /// A condition no row meets, made of operators every backend has: no field is both null and not null.
     private static Condition noRow(EntityMetadata entityMetadata) {
         FieldMetadata field = Stream.concat(entityMetadata.getKeyFields().stream(), entityMetadata.getAllFields().stream())
                 .filter(candidate -> !candidate.isCollection())
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Entity '" + entityMetadata.getName() + "' has no fields"));
-        BooleanCondition contradiction = new BooleanConditionImpl(ConditionOperator.AND);
         try {
-            for (ConditionOperator operator : List.of(ConditionOperator.ISNULL, ConditionOperator.ISNOTNULL)) {
-                contradiction.addSubCondition(
-                        new BinaryConditionImpl(new NormalField(field), operator, new Literal(new SpeedyBoolean(true))));
-            }
+            return ConditionResolver.noRow(new NormalField(field));
         } catch (SpeedyHttpException e) {
             throw new IllegalStateException(e);
         }
-        return contradiction;
     }
 
     /// The entity fields this condition reads — both sides of every leaf predicate, so a

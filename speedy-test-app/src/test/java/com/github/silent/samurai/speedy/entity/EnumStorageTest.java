@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -171,6 +172,38 @@ class EnumStorageTest {
         }
         caller = readsWhere(field, 9);
         assertEquals(0, ownRows().size());
+    }
+
+    /// The names are EASY, MEDIUM, HARD, and the letters e, m, h. In the alphabet, HARD comes before MEDIUM.
+    @ParameterizedTest
+    @ValueSource(strings = {"keyPriority", "plain", "asText", "asLetter", "asPoints"})
+    void belowAndAboveFollowTheOrderOfTheEnum(String field) throws Exception {
+        saveWithJpa(TaskPriority.LOW, TaskDifficulty.EASY, Visibility.PRIVATE);
+        saveWithJpa(TaskPriority.MEDIUM, TaskDifficulty.MEDIUM, Visibility.PRIVATE);
+        saveWithJpa(TaskPriority.HIGH, TaskDifficulty.HARD, Visibility.PRIVATE);
+
+        Map<Map<String, Object>, List<Integer>> expected = Map.of(
+                Map.of("$lt", 1), List.of(0),
+                Map.of("$lte", 1), List.of(0, 1),
+                Map.of("$gt", 1), List.of(2),
+                Map.of("$gte", 1), List.of(1, 2),
+                Map.of("$between", List.of(1, 2)), List.of(1, 2));
+        for (Map.Entry<Map<String, Object>, List<Integer>> range : expected.entrySet()) {
+            caller = PolicyBuilder.allowByDefault().build();
+            assertEquals(range.getValue(), valuesOf(field, query(CommonUtil.json().writeValueAsString(
+                    Map.of(field, range.getKey())))), "filter " + range.getKey());
+
+            caller = readsWhere(field, range.getKey());
+            assertEquals(range.getValue(), valuesOf(field, ownRows()), "rule " + range.getKey());
+        }
+        caller = readsWhere(field, Map.of("$lt", 3));
+        assertEquals(List.of(0, 1, 2), valuesOf(field, ownRows()), "3 is only a limit");
+    }
+
+    private static List<Integer> valuesOf(String field, Iterable<JsonNode> rows) {
+        List<Integer> values = new ArrayList<>();
+        rows.forEach(row -> values.add(row.path(field).asInt()));
+        return values.stream().sorted().toList();
     }
 
     private static SpeedyAuthContext readsWhere(String field, Object value) {
