@@ -56,7 +56,8 @@ retrieve all resource in a single resource type / entity
 
 #### Filter via Key Field
 
-retrieve a single resource with primary key
+retrieve a single resource with primary key. The key is a filter, not a part of the path: `/speedy/v1/User/1a2b` is
+answered with 400.
 
 **URL**
 

@@ -8,6 +8,7 @@ import com.github.silent.samurai.speedy.events.EventProcessor;
 import com.github.silent.samurai.speedy.events.RegistryImpl;
 import com.github.silent.samurai.speedy.exceptions.InternalServerError;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
+import com.github.silent.samurai.speedy.exceptions.SpeedyHttpRuntimeException;
 import com.github.silent.samurai.speedy.enums.SpeedyRequestType;
 import com.github.silent.samurai.speedy.interfaces.*;
 import com.github.silent.samurai.speedy.interfaces.SpeedyRequestListener.RunningRequest;
@@ -48,6 +49,8 @@ import java.util.stream.StreamSupport;
 @Getter
 @Slf4j
 public class SpeedyFactory {
+
+    private static final int MAX_LOGGED_TEXT = 300;
 
     private final ISpeedyConfiguration speedyConfiguration;
     private final MetaModel metaModel;
@@ -197,7 +200,7 @@ public class SpeedyFactory {
             } catch (SpeedyHttpException writeFailure) {
                 log.error("Failed to write error response for {}", request.getRequestURI(), writeFailure);
             }
-            log.error("Exception {} ", request.getRequestURI(), e);
+            logFailure(request, status, message, e);
         } finally {
             try {
                 response.flushBuffer();
@@ -207,6 +210,32 @@ public class SpeedyFactory {
                 requestFinished(runningRequest, response, failure);
             }
         }
+    }
+
+    /// A request the caller got wrong is nothing to look into, so it takes one line, and its stack
+    /// trace is there at DEBUG. A failure of the server is an error with its stack trace.
+    private static void logFailure(HttpServletRequest request, int status, String message, Throwable failure) {
+        String method = request.getMethod();
+        String uri = request.getRequestURI();
+        if (status >= HttpServletResponse.SC_INTERNAL_SERVER_ERROR) {
+            log.error("{} {} failed with {}", method, uri, status, failure);
+            return;
+        }
+        Throwable cause = failure;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        // The caller is not told about an error of the database or of application code, so say it here.
+        boolean refusedOnPurpose = cause instanceof SpeedyHttpException || cause instanceof SpeedyHttpRuntimeException;
+        log.warn("{} {} refused with {}: {}{}", method, uri, status, oneLine(message),
+                refusedOnPurpose ? "" : ", caused by " + oneLine(cause.toString()));
+        log.debug("{} {} refused with {}", method, uri, status, failure);
+    }
+
+    /// Text that may come from the caller must not start a line of its own in the log, or fill it.
+    private static String oneLine(String text) {
+        String start = text == null ? "" : text.substring(0, Math.min(text.length(), MAX_LOGGED_TEXT));
+        return start.replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]+", " ");
     }
 
     private RunningRequest requestStarted(HttpServletRequest request) {

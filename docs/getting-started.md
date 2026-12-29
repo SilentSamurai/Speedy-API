@@ -178,6 +178,23 @@ public class SecurityConfig {
 Replace `oauth2ResourceServer` with any authentication mechanism your application uses (basic auth, JWT, OAuth2, API
 keys, etc.).
 
+Rules for single URLs are safe to use, because every operation has one method and path. Anything else, such as
+`/speedy/v1/User/x/$delete` or a `DELETE` without `$delete`, is answered with 400. There are two exceptions:
+
+- A slash after the name of an entity is accepted, so write a rule for a whole entity with `/**`.
+- `/speedy/v1/User/$metadata` returns the same as `/speedy/v1/$metadata`: the metadata of all entities. A rule that keeps
+  it from some callers must cover both. Returning `false` from
+  `isMetadataEndpointEnabled()` turns off both.
+
+```java
+.requestMatchers("/speedy/v1/Salary/**").hasRole("HR")
+.requestMatchers(DELETE, "/speedy/v1/*/$delete").hasRole("ADMIN")
+.requestMatchers("/speedy/v1/$metadata", "/speedy/v1/*/$metadata").hasRole("ADMIN")
+```
+
+A rule for `/speedy/v1/Salary/**` does not cover requests for other entities that link to `Salary`, for example with
+`$expand`. For that, use a [policy](policy-authorization.md).
+
 #### `@SpeedyAction` — Static Operation Gating
 
 The `@SpeedyAction` annotation provides **static** per-entity and per-field operation gating enforced before

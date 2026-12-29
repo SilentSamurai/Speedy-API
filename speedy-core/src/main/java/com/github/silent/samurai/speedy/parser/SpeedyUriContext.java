@@ -18,7 +18,6 @@ import com.github.silent.samurai.speedy.serialization.ScalarInput;
 import com.github.silent.samurai.speedy.utils.Speedy;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.URLDecoder;
@@ -50,9 +49,9 @@ public class SpeedyUriContext {
     @Builder.Default
     private final int maxFilterCount = Integer.MAX_VALUE;
     private SpeedyQueryImpl speedyQuery;
+    /// Set by {@link #parse}.
     @Getter
-    @Setter
-    private String actionSuffix;
+    private ResourcePath path;
 
     Expression buildExpression(FieldMetadata metadata, String symbol) throws SpeedyHttpException {
         if (symbol.startsWith("$")) {
@@ -102,6 +101,7 @@ public class SpeedyUriContext {
                 .toList();
     }
 
+    /// @return the query, or {@code null} for {@code /$metadata}, which is about no entity
     public SpeedyQuery parse() throws SpeedyHttpException {
         try {
             return this.process();
@@ -120,16 +120,20 @@ public class SpeedyUriContext {
 
     public SpeedyQuery process() throws SpeedyHttpException {
 
-        int decodedLength = URLDecoder.decode(requestURI, StandardCharsets.UTF_8).length();
+        this.path = ResourcePath.of(requestURI);
+        if (path.entity() == null) {
+            return null;
+        }
+
+        int decodedLength = URLDecoder.decode(ResourcePath.withoutBasePath(requestURI), StandardCharsets.UTF_8).length();
         if (decodedLength > maxQueryStringLength) {
             throw new BadRequestException(
                     "Query string length " + decodedLength + " exceeds maximum " + maxQueryStringLength);
         }
 
-        SpeedyUriComponents uriComponents = SpeedyUriComponents.parse(withoutBasePath(requestURI));
+        SpeedyUriComponents uriComponents = SpeedyUriComponents.parse(requestURI);
 
-        EntityMetadata entityMetadata = this.extractEntity(uriComponents);
-        this.actionSuffix = this.extractActionSuffix(uriComponents);
+        EntityMetadata entityMetadata = this.findEntity();
 
         this.speedyQuery = new SpeedyQueryImpl(entityMetadata);
         this.speedyQuery.setMaxPageSize(maxPageSize);
@@ -147,15 +151,6 @@ public class SpeedyUriContext {
         captureSelectParams(uriComponents);
 
         return this.speedyQuery;
-    }
-
-    /// Drops everything up to and including the Speedy base path. Looks for it in the path only: a
-    /// filter value may contain the same text.
-    static String withoutBasePath(String uri) {
-        int queryStart = uri.indexOf('?');
-        String path = queryStart >= 0 ? uri.substring(0, queryStart) : uri;
-        int basePath = path.indexOf(SpeedyConstants.URI);
-        return basePath >= 0 ? uri.substring(basePath + SpeedyConstants.URI.length()) : uri;
     }
 
     private void capturePageInfo(SpeedyUriComponents uriComponents) throws SpeedyHttpException {
@@ -214,19 +209,11 @@ public class SpeedyUriContext {
         }
     }
 
-    private EntityMetadata extractEntity(SpeedyUriComponents uriComponents) throws BadRequestException, NotFoundException {
-        List<String> pathSegments = uriComponents.getPathSegments();
-        if (!pathSegments.isEmpty()) {
-            String resourceName = pathSegments.get(0);
-            return metaModel.findEntityMetadata(resourceName);
-        } else {
+    private EntityMetadata findEntity() throws BadRequestException, NotFoundException {
+        if (path.entity().isEmpty()) {
             throw new BadRequestException("Invalid URL: Missing resource name in path");
         }
-    }
-
-    private String extractActionSuffix(SpeedyUriComponents uriComponents) {
-        List<String> pathSegments = uriComponents.getPathSegments();
-        return pathSegments.isEmpty() ? "" : pathSegments.get(pathSegments.size() - 1);
+        return metaModel.findEntityMetadata(path.entity());
     }
 
     public SpeedyQueryImpl getParsedQuery() {
@@ -241,7 +228,7 @@ public class SpeedyUriContext {
                 String key = entry.getKey().strip();
                 if (key.startsWith("$")) {
                     // Only a plain read takes its query from the URL. Others never looked at these parameters.
-                    if (uriComponents.getPathSegments().size() == 1 && !READ_PARAMETERS.contains(key)) {
+                    if (path.action().isEmpty() && !READ_PARAMETERS.contains(key)) {
                         throw new BadRequestException("Unknown parameter '" + key + "'; a GET request knows "
                                 + String.join(", ", READ_PARAMETERS));
                     }

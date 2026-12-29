@@ -29,7 +29,10 @@ class RequestTargetTest {
             // nothing Speedy knows: the text of the URL must not come through
             "GET,     /speedy/v1/product,              -,       GET_LIST",
             "GET,     /speedy/v1/Made-up-42,           -,       GET_LIST",
+            "GET,     /speedy/v1/x/speedy/v1/Product,  -,       -",
             "POST,    /speedy/v1/Product/$made-up,     Product, -",
+            "POST,    /speedy/v1/Product/x/$create,    Product, -",
+            "DELETE,  /speedy/v1/Product,              Product, -",
             "OPTIONS, /speedy/v1/Product,              Product, -",
             "GET,     /speedy/v1/,                     -,       -",
             "GET,     /speedy/v1/%zz,                  -,       -",
