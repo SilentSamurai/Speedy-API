@@ -151,23 +151,31 @@ class JooqAggregateBuilder {
     }
 
     /// The order that was asked for, then all group fields, which leaves no two groups with the same place.
-    private List<SortField<?>> order() {
+    private List<SortField<?>> order() throws SpeedyHttpException {
         List<SortField<?>> order = new ArrayList<>();
         for (SortKey key : query.orderBy()) {
-            List<String> names = totals.containsKey(key.name())
-                    ? List.of(totals.get(key.name()).name())
-                    : groups.get(key.name()).names();
-            for (String name : names) {
-                Field<Object> column = DSL.field(DSL.name(name));
+            List<Field<?>> columns = totals.containsKey(key.name())
+                    ? List.of(DSL.field(DSL.name(totals.get(key.name()).name())))
+                    : sortColumns(groups.get(key.name()));
+            for (Field<?> column : columns) {
                 order.add(key.direction() == OrderByOperator.DESC ? column.desc() : column.asc());
             }
         }
         for (GroupColumns group : groups.values()) {
             if (query.orderBy().stream().noneMatch(key -> key.name().equals(group.field().name()))) {
-                group.names().forEach(name -> order.add(DSL.field(DSL.name(name)).asc()));
+                sortColumns(group).forEach(column -> order.add(column.asc()));
             }
         }
         return order;
+    }
+
+    private List<Field<?>> sortColumns(GroupColumns group) throws SpeedyHttpException {
+        if (JooqConditions.isSortedByPosition(group.field().field())) {
+            return conditions.getSortPaths(group.field().field());
+        }
+        List<Field<?>> columns = new ArrayList<>();
+        group.names().forEach(name -> columns.add(DSL.field(DSL.name(name))));
+        return columns;
     }
 
     private Condition having(HavingCondition condition) {

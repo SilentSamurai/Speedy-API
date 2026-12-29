@@ -4,6 +4,12 @@
 
 Configure Jpa Entity so that speedy can retrieve the resource details
 
+### Column names
+
+Speedy uses the columns that JPA uses. If `@Column` or `@JoinColumn` has no name, or a field has neither, the naming
+strategy of your application decides, which in Spring Boot turns `homeTown` into `home_town`. The examples below give
+every column a name to be clear.
+
 ### Speedy Action Type
 
 specify different operation on fields & entity
@@ -315,9 +321,9 @@ public class Entity {
 | `TEXT`                | — (must override)                              | TEXT             |
 | `CHAR`                | — (must override)                              | TEXT             |
 | `UUID`                | `java.util.UUID`                               | TEXT             |
-| `INTEGER`             | `int`, `Integer`, `long`, `Long`, `short`      | INT              |
+| `INTEGER`             | `int`, `Integer`, `short`, `byte`              | INT              |
 | `SMALLINT`            | — (must override)                              | INT              |
-| `BIGINT`              | `BigInteger` or override                       | INT              |
+| `BIGINT`              | `long`, `Long`, `BigInteger` or override       | INT              |
 | `FLOAT`               | `float`, `Float` or override                   | FLOAT            |
 | `DOUBLE`              | `double`, `Double`                             | FLOAT            |
 | `DECIMAL`             | `BigDecimal` or override                       | FLOAT            |
@@ -345,8 +351,8 @@ Speedy stores an enum the way JPA does, so your application and Speedy can read 
 If your column holds names, say so with `@Enumerated(EnumType.STRING)`. Without it, JPA and Speedy both expect numbers
 there.
 
-Comparisons such as `$gt` follow the position. Sorting works on what the column holds: for a converter that returns
-letters, that is the alphabet, not the order of the enum.
+Where clients see the position, comparisons such as `$gt` and sorting follow it, whatever the column holds. An enum that
+clients see by name is sorted by name.
 
 ### Jpa Entity
 

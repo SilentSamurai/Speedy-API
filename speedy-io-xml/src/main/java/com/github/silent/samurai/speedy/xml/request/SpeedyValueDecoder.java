@@ -5,16 +5,14 @@ import com.github.silent.samurai.speedy.exceptions.BadRequestException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
-import com.github.silent.samurai.speedy.models.SpeedyBoolean;
 import com.github.silent.samurai.speedy.models.SpeedyDate;
 import com.github.silent.samurai.speedy.models.SpeedyDateTime;
-import com.github.silent.samurai.speedy.models.SpeedyDouble;
 import com.github.silent.samurai.speedy.models.SpeedyEnum;
-import com.github.silent.samurai.speedy.models.SpeedyInt;
 import com.github.silent.samurai.speedy.models.SpeedyNull;
 import com.github.silent.samurai.speedy.models.SpeedyText;
 import com.github.silent.samurai.speedy.models.SpeedyTime;
 import com.github.silent.samurai.speedy.models.SpeedyZonedDateTime;
+import com.github.silent.samurai.speedy.serialization.ScalarInput;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -75,29 +73,10 @@ public final class SpeedyValueDecoder {
                 }
                 yield new SpeedyZonedDateTime(ZonedDateTime.parse(raw, DateTimeFormatter.ISO_OFFSET_DATE_TIME));
             }
-            case BOOL -> {
-                String lower = raw.toLowerCase();
-                yield new SpeedyBoolean("true".equals(lower) || "1".equals(lower));
-            }
+            case BOOL -> ScalarInput.bool(raw, field);
             case TEXT -> new SpeedyText(raw);
-            case INT -> {
-                try {
-                    yield new SpeedyInt(Long.parseLong(raw));
-                } catch (NumberFormatException ex) {
-                    throw new BadRequestException(String.format(
-                            "Not able to parse field %s with value type %s",
-                            field.getOutputPropertyName(), field.getColumnType()));
-                }
-            }
-            case FLOAT -> {
-                try {
-                    yield new SpeedyDouble(Double.parseDouble(raw));
-                } catch (NumberFormatException ex) {
-                    throw new BadRequestException(String.format(
-                            "Not able to parse field %s with value type %s",
-                            field.getOutputPropertyName(), field.getColumnType()));
-                }
-            }
+            case INT -> ScalarInput.wholeNumber(ScalarInput.number(raw, field), field);
+            case FLOAT -> ScalarInput.decimal(ScalarInput.number(raw, field).doubleValue(), field);
             case NULL -> SpeedyNull.SPEEDY_NULL;
             case OBJECT, COLLECTION -> throw new BadRequestException(String.format(
                     "Not able to parse field %s with value type %s",

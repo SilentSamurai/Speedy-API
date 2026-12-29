@@ -36,9 +36,9 @@ class JooqConditions {
         this.converter = converter;
     }
 
-    Object toJooqType(BinaryCondition bCondition, SpeedyValue speedyValue) throws SpeedyHttpException {
+    private Param<Object> comparedValue(Field<Object> column, BinaryCondition bCondition, SpeedyValue speedyValue) {
         // The converter is dialect-aware, so the encoded value is already dialect-correct.
-        return converter.toColumnType(speedyValue, conversionField(bCondition.getField()));
+        return JooqUtil.comparedValue(column, converter.toColumnType(speedyValue, conversionField(bCondition.getField())));
     }
 
     /// The metadata describing a query field's value type. When the query path navigates into an
@@ -99,8 +99,8 @@ class JooqConditions {
                 return field.isNull();
             } else {
                 Field<Object> path = getPath(bCondition.getField());
-                Object rawValue = toJooqType(bCondition, speedyValue);
-                return path.equal(DSL.value(rawValue));
+                Param<Object> value = comparedValue(path, bCondition, speedyValue);
+                return path.equal(value);
             }
         } else if (expression instanceof Identifier identifier) {
             Field<Object> path = getPath(bCondition.getField());
@@ -123,8 +123,8 @@ class JooqConditions {
                 return field.isNotNull();
             } else {
                 Field<Object> path = getPath(bCondition.getField());
-                Object rawValue = toJooqType(bCondition, speedyValue);
-                return path.notEqual(DSL.value(rawValue));
+                Param<Object> value = comparedValue(path, bCondition, speedyValue);
+                return path.notEqual(value);
             }
         } else if (expression instanceof Identifier identifier) {
             Field<Object> path = getPath(bCondition.getField());
@@ -143,8 +143,8 @@ class JooqConditions {
                 throw new BadRequestException("OBJECT & COLLECTION Operation not supported");
             }
             Field<Object> path = getPath(bCondition.getField());
-            Object rawValue = toJooqType(bCondition, speedyValue);
-            return path.lessThan(DSL.value(rawValue));
+            Param<Object> value = comparedValue(path, bCondition, speedyValue);
+            return path.lessThan(value);
         } else if (expression instanceof Identifier identifier) {
             Field<Object> path = getPath(bCondition.getField());
             Field<Object> value = getPath(identifier.field());
@@ -162,8 +162,8 @@ class JooqConditions {
                 throw new BadRequestException("OBJECT & COLLECTION Operation not supported");
             }
             Field<Object> path = getPath(bCondition.getField());
-            Object rawValue = toJooqType(bCondition, speedyValue);
-            return path.greaterThan(DSL.value(rawValue));
+            Param<Object> value = comparedValue(path, bCondition, speedyValue);
+            return path.greaterThan(value);
         } else if (expression instanceof Identifier identifier) {
             Field<Object> path = getPath(bCondition.getField());
             Field<Object> value = getPath(identifier.field());
@@ -181,8 +181,8 @@ class JooqConditions {
                 throw new BadRequestException("OBJECT & COLLECTION Operation not supported");
             }
             Field<Object> path = getPath(bCondition.getField());
-            Object rawValue = toJooqType(bCondition, speedyValue);
-            return path.lessOrEqual(DSL.value(rawValue));
+            Param<Object> value = comparedValue(path, bCondition, speedyValue);
+            return path.lessOrEqual(value);
         } else if (expression instanceof Identifier identifier) {
             Field<Object> path = getPath(bCondition.getField());
             Field<Object> value = getPath(identifier.field());
@@ -200,8 +200,8 @@ class JooqConditions {
                 throw new BadRequestException("OBJECT & COLLECTION Operation not supported");
             }
             Field<Object> path = getPath(bCondition.getField());
-            Object rawValue = toJooqType(bCondition, speedyValue);
-            return path.greaterOrEqual(DSL.value(rawValue));
+            Param<Object> value = comparedValue(path, bCondition, speedyValue);
+            return path.greaterOrEqual(value);
         } else if (expression instanceof Identifier identifier) {
             Field<Object> path = getPath(bCondition.getField());
             Field<Object> value = getPath(identifier.field());
@@ -214,49 +214,34 @@ class JooqConditions {
     org.jooq.Condition inPredicate(BinaryCondition bCondition) throws SpeedyHttpException {
         SpeedyValue speedyValue = bCondition.getLiteral().value();
         if (speedyValue.isCollection()) {
-            FieldMetadata fieldMetadata = bCondition.getField().getFieldMetadata();
-            if (!fieldMetadata.isAssociation()) {
-                Field<Object> path = getPath(bCondition.getField());
-                Collection<SpeedyValue> collection = speedyValue.asCollection();
-                Collection<Param<Object>> objects = new ArrayList<>(collection.size());
-                for (SpeedyValue sv : collection) {
-                    Object rawValue = toJooqType(bCondition, sv);
-                    objects.add(DSL.value(rawValue));
-                }
-                return path.in(objects);
-            }
-            throw new BadRequestException("COLLECTION of Association Operation not supported");
+            Field<Object> path = getPath(bCondition.getField());
+            return path.in(comparedValues(path, bCondition, speedyValue.asCollection()));
         }
         if (!speedyValue.isValue()) {
             throw new BadRequestException("OBJECT Operation not supported");
         }
         Field<Object> path = getPath(bCondition.getField());
-        Object rawValue = toJooqType(bCondition, speedyValue);
-        return path.in(DSL.value(rawValue));
+        Param<Object> value = comparedValue(path, bCondition, speedyValue);
+        return path.in(value);
+    }
+
+    private List<Param<Object>> comparedValues(Field<Object> column, BinaryCondition bCondition,
+                                               Collection<SpeedyValue> values) {
+        return values.stream().map(value -> comparedValue(column, bCondition, value)).toList();
     }
 
     org.jooq.Condition notInPredicate(BinaryCondition bCondition) throws SpeedyHttpException {
         SpeedyValue speedyValue = bCondition.getLiteral().value();
         if (speedyValue.isCollection()) {
-            FieldMetadata fieldMetadata = bCondition.getField().getFieldMetadata();
-            if (!fieldMetadata.isAssociation()) {
-                Field<Object> path = getPath(bCondition.getField());
-                Collection<SpeedyValue> collection = speedyValue.asCollection();
-                Collection<Param<Object>> objects = new ArrayList<>(collection.size());
-                for (SpeedyValue sv : collection) {
-                    Object rawValue = toJooqType(bCondition, sv);
-                    objects.add(DSL.value(rawValue));
-                }
-                return path.notIn(objects);
-            }
-            throw new BadRequestException("COLLECTION of Association Operation not supported");
+            Field<Object> path = getPath(bCondition.getField());
+            return path.notIn(comparedValues(path, bCondition, speedyValue.asCollection()));
         }
         if (!speedyValue.isValue()) {
             throw new BadRequestException("OBJECT Operation not supported");
         }
         Field<Object> path = getPath(bCondition.getField());
-        Object rawValue = toJooqType(bCondition, speedyValue);
-        return path.notIn(List.of(DSL.value(rawValue)));
+        Param<Object> value = comparedValue(path, bCondition, speedyValue);
+        return path.notIn(List.of(value));
     }
 
     /**
@@ -266,9 +251,7 @@ class JooqConditions {
         SpeedyValue speedyValue = bCondition.getLiteral().value();
         SpeedyValue[] arr = speedyValue.asCollection().toArray(new SpeedyValue[0]);
         Field<Object> path = getPath(bCondition.getField());
-        Object low = toJooqType(bCondition, arr[0]);
-        Object high = toJooqType(bCondition, arr[1]);
-        return path.between(DSL.value(low), DSL.value(high));
+        return path.between(comparedValue(path, bCondition, arr[0]), comparedValue(path, bCondition, arr[1]));
     }
 
     private static boolean comparesOrder(ConditionOperator operator) {
@@ -302,6 +285,26 @@ class JooqConditions {
             }
         }
         return getPath(bCondition.getField()).in(inRange);
+    }
+
+    /// Whether the field has an order of its own, for the reason given at {@link #enumOrderPredicate}.
+    static boolean isSortedByPosition(QueryField queryField) {
+        return isOrderedOtherwise(conversionField(queryField));
+    }
+
+    /// The columns of {@code queryField} in the form to sort by.
+    List<Field<?>> getSortPaths(QueryField queryField) throws SpeedyHttpException {
+        List<Field<Object>> paths = getPaths(queryField);
+        if (!isSortedByPosition(queryField)) {
+            return List.copyOf(paths);
+        }
+        FieldMetadata enumField = conversionField(queryField);
+        Map<Field<Object>, Field<Integer>> positions = new LinkedHashMap<>();
+        for (DynamicEnum.Variant variant : enumField.getDynamicEnum().values()) {
+            positions.put(DSL.value(converter.toColumnType(new SpeedyInt((long) variant.code()), enumField)),
+                    DSL.inline(variant.code()));
+        }
+        return List.of(DSL.case_(paths.get(0)).mapFields(positions));
     }
 
     private static boolean isInRange(long code, ConditionOperator operator, List<SpeedyValue> limits) {

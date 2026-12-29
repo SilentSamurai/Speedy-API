@@ -70,7 +70,7 @@ public class JooqPkQueryBuilder {
         for (KeyFieldMetadata keyField : pk.getMetadata().getKeyFields()) {
             Object value = converter.toColumnType(pk.get(keyField), keyField);
             Field<Object> field = JooqUtil.getComparableColumn(keyField, dialect);
-            Condition eq = field.eq(value);
+            Condition eq = field.eq(JooqUtil.comparedValue(field, value));
             condition = (condition == null) ? eq : condition.and(eq);
         }
         return condition;
@@ -84,11 +84,11 @@ public class JooqPkQueryBuilder {
 
         if (keyFields.size() == 1) {
             KeyFieldMetadata keyField = keyFields.get(0);
-            List<Object> values = new ArrayList<>(pks.size());
-            for (SpeedyEntityKey pk : pks) {
-                values.add(converter.toColumnType(pk.get(keyField), keyField));
-            }
             Field<Object> field = JooqUtil.getComparableColumn(keyField, dialect);
+            List<Param<Object>> values = new ArrayList<>(pks.size());
+            for (SpeedyEntityKey pk : pks) {
+                values.add(JooqUtil.comparedValue(field, converter.toColumnType(pk.get(keyField), keyField)));
+            }
             return field.in(values);
         }
 

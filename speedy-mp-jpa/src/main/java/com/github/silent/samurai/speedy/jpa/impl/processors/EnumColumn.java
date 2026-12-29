@@ -6,9 +6,6 @@ import com.github.silent.samurai.speedy.exceptions.NotFoundException;
 import com.github.silent.samurai.speedy.jpa.impl.util.JavaType2ColumnType;
 import com.github.silent.samurai.speedy.models.DynamicEnum;
 import jakarta.persistence.EntityManagerFactory;
-import jakarta.persistence.PersistenceException;
-import org.hibernate.engine.spi.SessionFactoryImplementor;
-import org.hibernate.metamodel.mapping.BasicValuedMapping;
 import org.hibernate.metamodel.mapping.JdbcMapping;
 import org.hibernate.type.descriptor.converter.spi.BasicValueConverter;
 
@@ -24,7 +21,7 @@ record EnumColumn(EnumMode mode, ColumnType type, DynamicEnum values) {
     static <E extends Enum<E>> EnumColumn of(EntityManagerFactory entityManagerFactory, Class<?> entityClass,
                                              String attribute, Class<E> enumClass) {
         DynamicEnum values = DynamicEnum.of(enumClass);
-        JdbcMapping mapping = findMapping(entityManagerFactory, entityClass, attribute);
+        JdbcMapping mapping = HibernateMapping.valueOf(entityManagerFactory, entityClass, attribute);
         if (mapping == null) {
             return new EnumColumn(EnumMode.ORDINAL, null, values);
         }
@@ -34,17 +31,6 @@ record EnumColumn(EnumMode mode, ColumnType type, DynamicEnum values) {
         }
         Converted<E, ?> converted = new Converted<>(enumClass, converter(mapping));
         return new EnumColumn(mode, converted.columnType(), values.storedAs(converted));
-    }
-
-    private static JdbcMapping findMapping(EntityManagerFactory entityManagerFactory, Class<?> entityClass, String attribute) {
-        SessionFactoryImplementor hibernate;
-        try {
-            hibernate = entityManagerFactory.unwrap(SessionFactoryImplementor.class);
-        } catch (PersistenceException e) {
-            return null; // Another JPA provider.
-        }
-        return hibernate.getMappingMetamodel().getEntityDescriptor(entityClass).findSubPart(attribute, null)
-                instanceof BasicValuedMapping basic ? basic.getJdbcMapping() : null;
     }
 
     @SuppressWarnings("unchecked") // The attribute is of the enum type, so its converter is too.

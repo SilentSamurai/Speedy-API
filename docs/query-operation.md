@@ -4,6 +4,9 @@ This document provides detailed information on how to use the Speedy Query API t
 
 ## Query Operations
 
+A request body has these clauses: `$from`, `$where`, `$select`, `$expand`, `$orderBy` and `$page`. The `$` in front may
+be left out. Anything else is rejected with `400`, so that a misspelled `$where` does not return every row.
+
 ### Query Resource by Field
 
 **Request**
@@ -128,6 +131,14 @@ Content-Type: application/json
     - `"*John*"` matches "John", "Johnny", "John Doe", "My John", etc.
     - `"John*"` matches "John", "Johnny", "John Doe", etc.
     - `"*John"` matches "John", "My John", "The John", etc.
+
+**Numbers and booleans:**
+
+- Speedy never guesses a value. A text such as `"42"` or `"true"` is fine for a number or boolean field, but `"abc"`,
+  1.5 for a whole-number field and `"yes"` for a boolean field are rejected with `400`. For booleans, 1 and 0 stand for
+  true and false
+- A number may be larger than the field can hold: `{ "$lt": 9999999999 }` finds every row that has a value
+- `$in` and `$nin` take a list of values, not of objects or lists. `null` in such a list is skipped; use `$isnull`
 
 ### Query Using Field References
 
@@ -478,6 +489,8 @@ Content-Type: application/json
 |----------|------------------------------------|---------------------------------------------------------|
 | $and     | Logical AND (All conditions match) | `{ "$and": [{ "role": "admin" }, { "active": true }] }` |
 | $or      | Logical OR (Any condition matches) | `{ "$or": [{ "role": "admin" }, { "role": "user" }] }`  |
+
+`$or` needs at least one condition. An empty one, as in `{ "$or": [] }`, is refused with `400`.
 
 #### Field-Level Logical Operators
 

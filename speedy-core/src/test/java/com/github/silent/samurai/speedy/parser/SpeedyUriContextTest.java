@@ -625,7 +625,7 @@ class SpeedyUriContextTest {
         FieldMetadata fieldMetadata = vtentity.field("booleanVal");
         Expression expression = speedyQueryHelper.getFilterValue(fieldMetadata).orElseThrow();
         Literal literal = assertInstanceOf(Literal.class, expression);
-        assertEquals(false, literal.value().asBoolean());
+        assertEquals(true, literal.value().asBoolean());
     }
 
     @Test
@@ -643,13 +643,9 @@ class SpeedyUriContextTest {
     @Test
     void boolean_value_invalid_test() throws Exception {
         SpeedyUriContext parser = SpeedyUriContext.builder().javaTypeRegistry(javaTypeRegistry).metaModel(metaModel).requestURI(UriRoot + "/ValueTest?booleanVal=invalid").build();
-        SpeedyQuery speedyQuery = parser.parse();
-        SpeedyQueryHelper speedyQueryHelper = new SpeedyQueryHelper(speedyQuery);
 
-        FieldMetadata fieldMetadata = vtentity.field("booleanVal");
-        Expression expression = speedyQueryHelper.getFilterValue(fieldMetadata).orElseThrow();
-        Literal literal = assertInstanceOf(Literal.class, expression);
-        assertEquals(false, literal.value().asBoolean());
+        BadRequestException exception = assertThrows(BadRequestException.class, parser::parse);
+        assertEquals("booleanVal must be true or false", exception.getMessage());
     }
 
 

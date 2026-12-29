@@ -12,6 +12,7 @@ import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 import com.github.silent.samurai.speedy.interfaces.request.StructureReader;
 import com.github.silent.samurai.speedy.interfaces.request.SpeedyRequestReader;
 import com.github.silent.samurai.speedy.models.*;
+import com.github.silent.samurai.speedy.serialization.ScalarInput;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -134,7 +135,7 @@ public class JsonStructureReader implements StructureReader {
                     if (!t.isNumeric()) {
                         throw new BadRequestException("expected number for ordinal enum field " + field.getOutputPropertyName());
                     }
-                    yield new SpeedyEnum(parser.getValueAsLong(), field);
+                    yield new SpeedyEnum(decimalValue(), field);
                 }
                 case DATE -> {
                     String s = parser.getValueAsString();
@@ -168,10 +169,12 @@ public class JsonStructureReader implements StructureReader {
                     }
                     yield new SpeedyZonedDateTime(ZonedDateTime.parse(s, DateTimeFormatter.ISO_OFFSET_DATE_TIME));
                 }
-                case BOOL -> new SpeedyBoolean(parser.getValueAsBoolean());
+                case BOOL -> ScalarInput.bool(parser.getText(), field);
                 case TEXT -> new SpeedyText(parser.getValueAsString());
-                case INT -> new SpeedyInt(parser.getValueAsLong());
-                case FLOAT -> new SpeedyDouble(parser.getValueAsDouble());
+                case INT -> ScalarInput.wholeNumber(
+                        t.isNumeric() ? decimalValue() : ScalarInput.number(parser.getText(), field), field);
+                case FLOAT -> ScalarInput.decimal(
+                        t.isNumeric() ? parser.getDoubleValue() : ScalarInput.number(parser.getText(), field).doubleValue(), field);
                 case NULL -> SpeedyNull.SPEEDY_NULL;
                 case OBJECT, COLLECTION -> throw new BadRequestException(String.format(
                         "Not able to parse field %s with value type %s",
@@ -197,7 +200,7 @@ public class JsonStructureReader implements StructureReader {
     @Override
     public int intValue() throws SpeedyHttpException {
         try {
-            return parser.getValueAsInt();
+            return ScalarInput.intValue(parser.currentToken().isNumeric() ? parser.getDecimalValue().toString() : parser.getText());
         } catch (IOException e) {
             throw new BadRequestException("Invalid JSON body", e);
         }

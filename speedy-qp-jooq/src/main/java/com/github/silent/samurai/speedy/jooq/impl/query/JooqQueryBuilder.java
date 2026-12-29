@@ -43,12 +43,12 @@ public class JooqQueryBuilder {
         this.conditions = new JooqConditions(dialect, converter);
     }
 
-    void captureOrderBy() {
+    void captureOrderBy() throws SpeedyHttpException {
         for (OrderBy orderBy : speedyQuery.getOrderByList()) {
             OrderByOperator operator = orderBy.getOperator();
             // Ordering by a multi-column foreign key orders by its columns in key order, the same
             // lexicographic order the target's own composite key sorts in.
-            for (Field<Object> field : conditions.getPaths(orderBy.getField())) {
+            for (Field<?> field : conditions.getSortPaths(orderBy.getField())) {
                 if (operator == OrderByOperator.ASC) {
                     query.orderBy(field.asc());
                 }

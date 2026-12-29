@@ -35,7 +35,8 @@ public final class EtagUtil {
         return Optional.of("W/\"" + stringify(value) + "\"");
     }
 
-    private static String stringify(SpeedyValue value) {
+    /// The value as text, without the name of its type.
+    public static String stringify(SpeedyValue value) {
         return switch (value.getValueType()) {
             case TEXT -> value.asText();
             case INT -> String.valueOf(value.asInt());

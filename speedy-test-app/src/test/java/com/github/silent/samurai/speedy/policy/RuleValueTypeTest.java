@@ -83,6 +83,9 @@ class RuleValueTypeTest {
                 arguments("quantity", Map.of("$in", List.of("nobody", "5"))),
                 arguments("quantity", Map.of("$ne", "nobody")),
                 arguments("quantity", Map.of("$nin", List.of("nobody", 5.5))),
+                // More than the column can hold, so it is not cut to 5.
+                arguments("quantity", Map.of("$lt", 4294967301L)),
+                arguments("quantity", Map.of("$ne", 4294967301L)),
                 arguments("amount", 1000000),
                 arguments("amount", "1000000"),
                 arguments("amount", Map.of("$gt", 2000)),
@@ -112,6 +115,10 @@ class RuleValueTypeTest {
                 arguments("quantity", Map.of("$gt", "10")),
                 arguments("quantity", Map.of("$gt", 5.5)),
                 arguments("quantity", 5.5),
+                arguments("quantity", 4294967301L),
+                arguments("quantity", "4294967301"),
+                arguments("quantity", Map.of("$in", List.of(4294967301L, 6))),
+                arguments("numId", 4294967303L),
                 // Another identity than 5.
                 arguments("quantity", "05"),
                 arguments("quantity", "nobody"),

@@ -32,8 +32,8 @@ public class JavaType2ColumnType {
         CLASS_TO_SQL_VALUE_TYPE_MAP.put(short.class, ColumnType.INTEGER);
         CLASS_TO_SQL_VALUE_TYPE_MAP.put(Integer.class, ColumnType.INTEGER);
         CLASS_TO_SQL_VALUE_TYPE_MAP.put(int.class, ColumnType.INTEGER);
-        CLASS_TO_SQL_VALUE_TYPE_MAP.put(Long.class, ColumnType.INTEGER);
-        CLASS_TO_SQL_VALUE_TYPE_MAP.put(long.class, ColumnType.INTEGER);
+        CLASS_TO_SQL_VALUE_TYPE_MAP.put(Long.class, ColumnType.BIGINT);
+        CLASS_TO_SQL_VALUE_TYPE_MAP.put(long.class, ColumnType.BIGINT);
         CLASS_TO_SQL_VALUE_TYPE_MAP.put(BigInteger.class, ColumnType.BIGINT);
         CLASS_TO_SQL_VALUE_TYPE_MAP.put(Float.class, ColumnType.FLOAT);
         CLASS_TO_SQL_VALUE_TYPE_MAP.put(float.class, ColumnType.FLOAT);

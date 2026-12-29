@@ -21,6 +21,7 @@ import com.github.silent.samurai.speedy.interfaces.query.VariableRef;
 import com.github.silent.samurai.speedy.models.SpeedyBoolean;
 import com.github.silent.samurai.speedy.models.SpeedyCollection;
 import com.github.silent.samurai.speedy.models.SpeedyQueryImpl;
+import com.github.silent.samurai.speedy.models.SpeedyText;
 import com.github.silent.samurai.speedy.models.conditions.BooleanConditionImpl;
 import com.github.silent.samurai.speedy.parser.ConditionFactory;
 
@@ -87,7 +88,9 @@ public class StructureToQuery {
                 case "$orderBy", "orderBy" -> buildOrderBy(query, r);
                 case "$page", "page" -> buildPaging(query, r);
                 case "$expand", "expand" -> buildExpand(query, r);
-                default -> r.skipValue();
+                // Without this, a misspelled $where would find every row.
+                default -> throw new BadRequestException("Unknown clause '" + key
+                        + "'; $query knows $from, $where, $select, $expand, $orderBy and $page");
             }
         }
         query.setType(SpeedyRequestType.QUERY);
@@ -150,10 +153,19 @@ public class StructureToQuery {
         } else {
             throw new BadRequestException("Invalid query");
         }
+        requireAlternatives(op, result);
         if (r.nextKey() != null) {
             throw new BadRequestException("$or/$and must be the only key of a condition object");
         }
         return result;
+    }
+
+    /// Any row meets all of no conditions, but none meets one of no conditions. A list of alternatives
+    /// that turned out empty is most likely a mistake, so it is reported instead of finding nothing.
+    private static void requireAlternatives(ConditionOperator op, BooleanCondition group) throws BadRequestException {
+        if (op == ConditionOperator.OR && group.getConditions().isEmpty()) {
+            throw new BadRequestException("$or needs at least one condition");
+        }
     }
 
     private BooleanCondition parseAndFieldMap(ConditionFactory cf, StructureReader r) throws SpeedyHttpException {
@@ -241,6 +253,7 @@ public class StructureToQuery {
             }
             result.addSubCondition(captureFieldCondition(queryField, metadata, cf, r));
         }
+        requireAlternatives(op, result);
         return result;
     }
 
@@ -254,10 +267,13 @@ public class StructureToQuery {
             List<SpeedyValue> values = new LinkedList<>();
             Kind elem;
             while ((elem = r.nextElement()) != null) {
+                if (elem == Kind.OBJECT || elem == Kind.ARRAY) {
+                    throw new BadRequestException("The list of " + operatorSymbol + " may only contain values");
+                }
                 if (elem == Kind.VALUE) {
                     values.add(r.readField(metadata));
                 } else {
-                    r.skipValue();
+                    r.skipValue(); // null is not equal to anything, so it adds nothing to a list
                 }
             }
             return cf.createBiCondition(queryField, operator, new Literal(new SpeedyCollection(values)));
@@ -267,7 +283,11 @@ public class StructureToQuery {
             }
             return cf.createBiCondition(queryField, operator, new Literal(new SpeedyBoolean(r.boolValue())));
         } else if (valueKind == Kind.VALUE || valueKind == Kind.NULL) {
-            Expression expression = buildExpression(metadata, cf, r);
+            String text = r.textValue();
+            // A pattern is a text, whatever the field holds. Whether the field can have one is checked later.
+            Expression expression = operator == ConditionOperator.PATTERN_MATCHING && text != null && !text.startsWith("$")
+                    ? new Literal(new SpeedyText(text))
+                    : buildExpression(metadata, cf, r);
             return cf.createBiCondition(queryField, operator, expression);
         } else {
             throw new BadRequestException("Invalid query");
@@ -298,25 +318,29 @@ public class StructureToQuery {
         if (kind == Kind.ARRAY) {
             Kind elem;
             while ((elem = r.nextElement()) != null) {
-                String value = elem == Kind.VALUE ? r.textValue() : null;
-                if (value != null) {
-                    applySelect(query, value);
-                } else {
+                if (elem == Kind.NULL) {
                     r.skipValue();
+                } else {
+                    applySelect(query, fieldName(elem, "$select", r));
                 }
             }
-        } else if (kind == Kind.VALUE) {
-            String value = r.textValue();
-            if (value != null) {
-                applySelect(query, value);
-            }
-        } else {
+        } else if (kind == Kind.NULL) {
             r.skipValue();
+        } else {
+            applySelect(query, fieldName(kind, "$select", r));
         }
         if (query.isCountRequest() && !query.getSelect().isEmpty()) {
             throw new BadRequestException(
                     "$select cannot mix '$count' with field names. Use '$count' alone to request a count.");
         }
+    }
+
+    private static String fieldName(Kind kind, String clause, StructureReader r) throws SpeedyHttpException {
+        String name = kind == Kind.VALUE ? r.textValue() : null;
+        if (name == null) {
+            throw new BadRequestException(clause + " takes field names only");
+        }
+        return name;
     }
 
     private void applySelect(SpeedyQueryImpl query, String value) {
@@ -366,7 +390,7 @@ public class StructureToQuery {
                         query.addPageSize(pageSize);
                     }
                 }
-                default -> r.skipValue();
+                default -> throw new BadRequestException("Unknown property '" + key + "' in $page; it takes $index and $size");
             }
         }
     }
@@ -377,12 +401,12 @@ public class StructureToQuery {
         }
         Kind elem;
         while ((elem = r.nextElement()) != null) {
-            String value = elem == Kind.VALUE ? r.textValue() : null;
-            if (value != null) {
+            if (elem == Kind.NULL) {
+                r.skipValue();
+            } else {
+                String value = fieldName(elem, "$expand", r);
                 validateExpansionPath(value);
                 query.addExpand(value);
-            } else {
-                r.skipValue();
             }
         }
     }

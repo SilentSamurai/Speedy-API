@@ -6,6 +6,7 @@ import com.github.silent.samurai.speedy.exceptions.BadRequestException;
 import com.github.silent.samurai.speedy.interfaces.metadata.FieldMetadata;
 import com.github.silent.samurai.speedy.interfaces.SpeedyValue;
 
+import java.math.BigDecimal;
 import java.util.Objects;
 
 /**
@@ -42,9 +43,22 @@ public class SpeedyEnum implements SpeedyValue {
         this.delegate = new SpeedyInt(value);
     }
 
+    /// A number as a client wrote it: {@code 2.0} is a position, {@code 2.5} is none.
+    public SpeedyEnum(BigDecimal value, FieldMetadata fieldMetadata) throws BadRequestException {
+        this(wholeNumber(value), fieldMetadata);
+    }
+
+    private static Long wholeNumber(BigDecimal value) throws BadRequestException {
+        try {
+            return value.longValueExact();
+        } catch (ArithmeticException e) {
+            throw new BadRequestException("Enum ordinal value '" + value + "' is not valid.", e);
+        }
+    }
+
     private void validateValue(Long value, FieldMetadata fieldMetadata) throws BadRequestException {
         fieldMetadata.getDynamicEnum()
-                .fromCode(value.intValue())
+                .fromCode(value)
                 .orElseThrow(() -> new BadRequestException("Enum ordinal value '" + value + "' is not valid."));
     }
 
