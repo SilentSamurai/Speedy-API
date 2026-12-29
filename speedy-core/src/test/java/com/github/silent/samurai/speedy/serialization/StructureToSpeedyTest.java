@@ -17,17 +17,19 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /// Structural branches of the format-agnostic {@link StructureToSpeedy} builder driven by an
-/// {@link InMemoryStructureReader} (no format module): scalar collections, deserializable /
-/// unknown field skipping, and key completeness. The JSON strings are only a convenient way to
+/// {@link InMemoryStructureReader} (no format module): scalar collections, skipping of fields that
+/// are not deserializable, refusal of unknown ones, and key completeness. The JSON strings are only a convenient way to
 /// build the input token tree.
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -83,13 +85,17 @@ class StructureToSpeedyTest {
     }
 
     @Test
-    void unknownFieldSkipped() throws SpeedyHttpException {
+    void unknownFieldRefusedUnlessNull() throws SpeedyHttpException {
         EntityMetadata entityMetadata = mock(EntityMetadata.class);
+        when(entityMetadata.getName()).thenReturn("Product");
         when(entityMetadata.has("unknown")).thenReturn(false);
 
-        SpeedyEntity entity = parse(entityMetadata, "{\"unknown\":\"x\"}");
-
-        assertEquals(ValueType.OBJECT, entity.getValueType());
+        for (String value : List.of("\"x\"", "0", "false", "\"\"", "{}", "[]", "{\"a\":null}")) {
+            BadRequestException refused = assertThrows(BadRequestException.class,
+                    () -> parse(entityMetadata, "{\"unknown\":" + value + "}"), value);
+            assertEquals("Unknown field 'unknown' on entity 'Product'", refused.getMessage());
+        }
+        assertEquals(ValueType.OBJECT, parse(entityMetadata, "{\"unknown\":null}").getValueType());
     }
 
     @Test

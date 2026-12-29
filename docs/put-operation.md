@@ -36,6 +36,9 @@ A field sent as `null` counts as omitted: it keeps its value, and the caller nee
 deliberate. Client libraries generated from the [OpenAPI document](api-docs.md) often send `null` for every field the
 caller left unset, and those fields must not be erased. To clear a field, use PUT.
 
+PATCH and PUT reject a field name that the entity does not have with `400`, see
+[Unknown fields](post-operation.md#create-resources).
+
 ## PUT — full replace
 
 The payload is treated as the **complete representation** of the resource:

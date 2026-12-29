@@ -184,7 +184,7 @@ class XmlStructureReaderTest {
     }
 
     @Test
-    void skipUnknownField() throws Exception {
+    void unknownFieldIsSkippedOnlyIfEmpty() throws Exception {
         EntityMetadata entity = mock(EntityMetadata.class);
         FieldMetadata knownField = mock(FieldMetadata.class);
         when(entity.has("known")).thenReturn(true);
@@ -192,13 +192,18 @@ class XmlStructureReaderTest {
         when(entity.field("known")).thenReturn(knownField);
         when(knownField.getValueType()).thenReturn(ValueType.TEXT);
 
-        String xml = "<root><unknown>skip-me</unknown><known>hello</known></root>";
+        String xml = "<root><unknown/><known>hello</known></root>";
         XmlStructureReader reader = XmlStructureReader.over(xml.getBytes(StandardCharsets.UTF_8));
         reader.begin();
 
         FieldMetadata got = reader.nextField(entity);
         assertSame(knownField, got);
         assertEquals("hello", reader.readField(got).asText());
+
+        XmlStructureReader refused = XmlStructureReader.over(
+                "<root><unknown>x</unknown><known>hello</known></root>".getBytes(StandardCharsets.UTF_8));
+        refused.begin();
+        assertThrows(BadRequestException.class, () -> refused.nextField(entity));
     }
 
     @Test

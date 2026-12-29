@@ -76,7 +76,7 @@ public class InMemoryStructureReader implements StructureReader {
             if (entityMetadata.has(name)) {
                 return entityMetadata.field(name);
             }
-            skipValue();
+            skipUnknownField(entityMetadata, name);
         }
         return null;
     }

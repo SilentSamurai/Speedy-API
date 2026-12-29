@@ -1,5 +1,6 @@
 package com.github.silent.samurai.speedy.interfaces.request;
 
+import com.github.silent.samurai.speedy.exceptions.BadRequestException;
 import com.github.silent.samurai.speedy.exceptions.NotImplementedException;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.metadata.EntityMetadata;
@@ -22,7 +23,7 @@ import java.math.BigDecimal;
 ///
 /// ## Token protocol
 /// {@link #begin()} positions on the document root and returns its {@link Kind}.
-/// Within an object, repeated {@link #nextField(EntityMetadata)} yields each known field and advances
+/// Within an object, repeated {@link #nextField(EntityMetadata)} yields each field and advances
 /// onto its value token; within an array, repeated {@link #nextElement()} advances onto
 /// each element. Once positioned on a value token the caller makes **exactly one** value
 /// call — {@link #readField}, a nested object/array traversal, or {@link #skipValue} — the
@@ -43,13 +44,25 @@ public interface StructureReader extends AutoCloseable {
 
     /// Within the current object, advances to the next field that maps to a known field of
     /// {@code entityMetadata}, resolving it (by name, number, …) and positioning on its
-    /// value token; fields the metadata doesn't know are skipped internally. Returns
+    /// value token. A field the metadata doesn't know goes to {@link #skipUnknownField}. Returns
     /// {@code null} at the end of the object.
     ///
     /// Passing the entity metadata is what makes the port format-agnostic about identity:
     /// a self-describing format resolves the wire name to a {@link FieldMetadata}, while a
     /// schema-driven format (e.g. protobuf) resolves a wire field-number instead.
     FieldMetadata nextField(EntityMetadata entityMetadata) throws SpeedyHttpException;
+
+    /// Passes over the current value, whose name is no field of the entity, or refuses it.
+    ///
+    /// A misspelled name must not be ignored: the caller would be told that the row is saved, although
+    /// the value is not in it, and a PUT would even clear the field that was meant. Only null is passed
+    /// over, because it counts as not sent for the fields there are, too.
+    default void skipUnknownField(EntityMetadata entityMetadata, String name) throws SpeedyHttpException {
+        if (currentKind() != Kind.NULL) {
+            throw new BadRequestException("Unknown field '" + name + "' on entity '" + entityMetadata.getName() + "'");
+        }
+        skipValue();
+    }
 
     /// Within the current object, advances to the next field and returns its **raw** wire key,
     /// positioning on its value token; returns {@code null} at the end of the object.
