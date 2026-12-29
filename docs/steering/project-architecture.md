@@ -251,7 +251,7 @@ mvn test -pl speedy-test-app -am
 | Workflow      | Trigger                                      | Action                                                                                  |
 |---------------|----------------------------------------------|-----------------------------------------------------------------------------------------|
 | `main.yml`    | PR to `main`                                 | `mvn clean install`, then the test app on Postgres, MySQL, HSQLDB and SQLite, then a release dry run |
-| `release.yml` | Push to `main`, unless only docs/CI changed; or by hand | Wait an hour, then release the newest commit of `main`: take major.minor from `pom.xml` and the next patch from the release tags, GPG sign, deploy to Maven Central, push the tag |
+| `release.yml` | Push to `main`, unless only docs/CI changed; or by hand | Wait 5 minutes, then release the newest commit of `main`: take major.minor from `pom.xml` and the next patch from the release tags, GPG sign, deploy to Maven Central, push the tag |
 
 ---
 

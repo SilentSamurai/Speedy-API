@@ -1,7 +1,7 @@
 name: Publish package to the Maven Central Repository
 
-# A merge to main waits for an hour. Then the newest commit of main is released, so everything merged in the meantime
-# goes out as one version. The hour is the wait timer of the "release-wait" environment, in the settings of the
+# A merge to main waits for 5 minutes. Then the newest commit of main is released, so everything merged in the meantime
+# goes out as one version. The 5 minutes are the wait timer of the "release-wait" environment, in the settings of the
 # repository. To release without the wait, start this workflow by hand, or start the waiting job on the page of its run.
 on:
     push:

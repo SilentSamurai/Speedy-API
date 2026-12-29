@@ -329,9 +329,9 @@ trace for DEBUG.
   `speedy-test-app` suite against Postgres and MySQL containers and against HSQLDB and SQLite, then a release dry run
   (credentials, GPG key, Central Portal)
 - **`release.yml`**: starts on every push to `main` that changes more than docs, Markdown, load tests or `.github`, and
-  waits for an hour. Then it releases the newest commit of `main`, so merges that are close together become one version.
+  waits for 5 minutes. Then it releases the newest commit of `main`, so merges that are close together become one version.
   Sets the version with `update-patch-version.sh`, signs, publishes, and pushes the tag `v<version>`. Only one release
-  runs at a time. The hour is the wait timer of the `release-wait` environment in the repository settings; start the
+  runs at a time. The 5 minutes are the wait timer of the `release-wait` environment in the repository settings; start the
   workflow by hand to release without it
 
 **Release versions.** Never commit a patch bump to `main`. The patch is one more than the highest `v<major>.<minor>.*` tag,
