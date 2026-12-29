@@ -353,7 +353,8 @@ List every level: `Product.Category` on its own does not expand `Product`, so th
 
 Limit the response to specific fields using the `$select` parameter. Together with `$expand`, it goes by field name on
 every level: list the association and the fields wanted from the expanded entity, e.g.
-`"$select": ["id", "quantity", "product", "name"]` with `"$expand": ["Product"]`.
+`"$select": ["id", "quantity", "product", "name"]` with `"$expand": ["Product"]`. If the list has no field of the
+expanded entity, only its key is returned.
 
 **Usage without `$expand`:**
 

@@ -66,7 +66,7 @@ public class DefaultRequestParser implements IRequestBodyParser {
         try (StructureReader r = reader.readDocument(rawBody)) {
             // Accept either a bare JSON object (single entity shorthand) or an
             // array of objects (one or more entities); anything else is rejected.
-            Kind rootKind = r.begin();
+            Kind rootKind = r.beginRows(entity);
             if (rootKind == Kind.ARRAY) {
                 Kind elementKind;
                 while ((elementKind = r.nextElement()) != null) {
@@ -97,7 +97,7 @@ public class DefaultRequestParser implements IRequestBodyParser {
         try (StructureReader r = reader.readDocument(rawBody)) {
             // Accept either a bare JSON object (single-item shorthand) or an array of
             // objects (one or more items), symmetric with parseCreate/parseDelete.
-            Kind rootKind = r.begin();
+            Kind rootKind = r.beginRows(entity);
             if (rootKind == Kind.ARRAY) {
                 Kind elementKind;
                 while ((elementKind = r.nextElement()) != null) {
@@ -141,7 +141,7 @@ public class DefaultRequestParser implements IRequestBodyParser {
         try (StructureReader r = reader.readDocument(rawBody)) {
             // Symmetric with parseCreate: accept a bare JSON object (single key
             // shorthand) or an array of key objects.
-            Kind rootKind = r.begin();
+            Kind rootKind = r.beginRows(entity);
             if (rootKind == Kind.ARRAY) {
                 Kind elementKind;
                 while ((elementKind = r.nextElement()) != null) {

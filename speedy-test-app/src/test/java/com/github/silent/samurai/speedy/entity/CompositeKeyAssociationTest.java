@@ -153,6 +153,28 @@ class CompositeKeyAssociationTest {
     }
 
     @Test
+    void joinColumnsWithoutANameGetTheOneHibernateGaveThem() throws NotFoundException {
+        FieldMetadata replacedOrder = speedyFactory.getMetaModel().findFieldMetadata("OrderAudit", "replacedOrder");
+        assertThat(replacedOrder.getAssociationColumns().stream()
+                        .map(column -> column.localDbColumnName().toLowerCase()).toList(),
+                contains("replaced_order_product_id", "replaced_order_supplier_id"));
+
+        String productId = createProduct();
+        String supplierId = createSupplier();
+        createOrder(productId, supplierId, 12.0);
+        String auditId = speedyClient.create("OrderAudit")
+                .field("replacedOrder.productId", productId)
+                .field("replacedOrder.supplierId", supplierId)
+                .execute().expectOk().jsonPath("$.payload[0].id");
+
+        speedyClient.get("OrderAudit").key("replacedOrder.supplierId", supplierId).execute().expectOk()
+                .expectJsonPath("$.payload[0].id", auditId)
+                .expectJsonPath("$.payload[0].replacedOrder.productId", productId)
+                .expectJsonPath("$.payload[0].replacedOrder.supplierId", supplierId);
+        speedyClient.delete("OrderAudit").key("id", auditId).execute().expectOk();
+    }
+
+    @Test
     void create_roundTripsAsKeysOnlyReferenceCarryingEveryKeyField() {
         String productId = createProduct();
         String supplierId = createSupplier();

@@ -56,6 +56,21 @@ public class SpeedyToStructure {
         w.endArray();
     }
 
+    /// Writes an expanded entity. With {@code $select}, there may be no field of it to write; then it is
+    /// written by its key, as if it were not expanded, because an empty object would say nothing.
+    private void writeExpanded(SpeedyEntity speedyEntity,
+                               EntityMetadata entityMetadata,
+                               ExpansionPathTracker pathTracker,
+                               SpeedyResponseWriter w) throws SpeedyHttpException {
+        boolean hasFields = entityMetadata.getAllFields().stream()
+                .anyMatch(field -> field.isSerializable() && fieldPredicate.test(speedyEntity, field));
+        if (hasFields) {
+            writeEntity(speedyEntity, entityMetadata, pathTracker, w);
+        } else {
+            writeOnlyKeys(speedyEntity, entityMetadata, w);
+        }
+    }
+
     private void writeEntity(SpeedyEntity speedyEntity,
                              EntityMetadata entityMetadata,
                              ExpansionPathTracker pathTracker,
@@ -110,7 +125,7 @@ public class SpeedyToStructure {
                 SpeedyValue fieldValue = speedyEntity.get(fieldMetadata);
                 w.field(fieldMetadata);
                 if (fieldValue.isObject()) {
-                    writeEntity(fieldValue.asObject(), associationMetadata, pathTracker, w);
+                    writeExpanded(fieldValue.asObject(), associationMetadata, pathTracker, w);
                 } else {
                     w.writeNull();
                 }
