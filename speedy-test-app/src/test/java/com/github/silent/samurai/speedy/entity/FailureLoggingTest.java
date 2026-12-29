@@ -95,7 +95,7 @@ class FailureLoggingTest {
         assertThat(event.getFormattedMessage())
                 .startsWith("POST /speedy/v1/Category/$create refused with 400: Invalid Request, caused by ")
                 .containsIgnoringCase("exception: ")
-                .containsIgnoringCase("unique")
+                .containsPattern("(?i)unique|duplicate") // MySQL only says "Duplicate entry"
                 .doesNotContainPattern("\\R");
     }
 
