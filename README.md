@@ -246,7 +246,7 @@ Full documentation is published at **[silentsamurai.github.io/Speedy-API](https:
 - [Getting Started](docs/getting-started.md)
 - [Request-Scoped Authorization](docs/policy-authorization.md) · [Conditional Requests / ETags](docs/conditional-requests.md)
 - [GET Operations](docs/get-operation.md) · [Query Operations](docs/query-operation.md) · [POST](docs/post-operation.md) · [PUT](docs/put-operation.md) · [DELETE](docs/delete-operation.md)
-- [Field References](docs/field-references.md) · [Multi-Level Expansions](docs/multi-level-expansions.md)
+- [Field References](docs/field-references.md) · [Multi-Level Expansions](docs/multi-level-expansions.md) · [Metrics](docs/metrics.md)
 - [Validation Rules](docs/validation-rules.md) · [Speedy Events](docs/speedy-events.md) · [Exception Handling](docs/exception-handling.md)
 - [Custom Types](docs/custom-types.md) · [OpenAPI Integration](docs/api-docs.md)
 - [Java Client](docs/java-client.md)

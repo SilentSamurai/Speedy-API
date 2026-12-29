@@ -13,4 +13,5 @@ Create CRUD and query APIs for all your JPA entities, without writing controller
 - [GET](get-operation.md) and [QUERY](query-operation.md) operations for reading,
   [Aggregate](aggregate-operation.md) for numbers over groups of rows,
   [POST](post-operation.md), [PUT / PATCH](put-operation.md) and [DELETE](delete-operation.md) for writing
+- [Metrics](metrics.md): requests, response times and errors per entity
 - [Java Client](java-client.md)

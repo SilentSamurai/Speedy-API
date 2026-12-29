@@ -22,7 +22,11 @@ public class OperationResolverHandler implements com.github.silent.samurai.speed
     public void process(SpeedyContext context) throws SpeedyHttpException {
         SpeedyUriContext uriContext = context.get(SpeedyUriContext.class);
         SpeedyHttpMethod method = context.get(SpeedyHttpMethod.class);
-        String actionSuffix = uriContext.getActionSuffix();
+        context.put(resolve(method, uriContext.getActionSuffix()));
+    }
+
+    /// @throws BadRequestException if there is no operation for this method and suffix
+    public static SpeedyRequestType resolve(SpeedyHttpMethod method, String actionSuffix) throws BadRequestException {
         SpeedyEndpoint endpoint = SpeedyEndpoint.fromSuffix(actionSuffix);
 
         SpeedyRequestType requestType;
@@ -55,6 +59,6 @@ public class OperationResolverHandler implements com.github.silent.samurai.speed
             throw new BadRequestException("not a valid request");
         }
 
-        context.put(requestType);
+        return requestType;
     }
 }

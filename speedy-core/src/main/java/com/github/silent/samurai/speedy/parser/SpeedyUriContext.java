@@ -151,7 +151,7 @@ public class SpeedyUriContext {
 
     /// Drops everything up to and including the Speedy base path. Looks for it in the path only: a
     /// filter value may contain the same text.
-    private static String withoutBasePath(String uri) {
+    static String withoutBasePath(String uri) {
         int queryStart = uri.indexOf('?');
         String path = queryStart >= 0 ? uri.substring(0, queryStart) : uri;
         int basePath = path.indexOf(SpeedyConstants.URI);

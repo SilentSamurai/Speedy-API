@@ -4,8 +4,10 @@ import com.github.silent.samurai.speedy.controllers.SpeedyApiController;
 import com.github.silent.samurai.speedy.docs.SpeedyOpenApiCustomizer;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.interfaces.ISpeedyConfiguration;
+import io.micrometer.observation.ObservationRegistry;
 import lombok.Getter;
 import lombok.Setter;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -28,9 +30,13 @@ public class SpeedyApiAutoConfiguration {
 
     @Bean
     @ConditionalOnBean(ISpeedyConfiguration.class)
-    public SpeedyFactory speedyFactory(ISpeedyConfiguration speedyConfiguration) throws SpeedyHttpException {
-        return new SpeedyFactory(new PropertyLimitedConfiguration(
-                speedyConfiguration, maxRequestBodySize, maxQueryStringLength, maxFilterCount));
+    public SpeedyFactory speedyFactory(ISpeedyConfiguration speedyConfiguration,
+                                       ObjectProvider<ObservationRegistry> observationRegistry)
+            throws SpeedyHttpException {
+        ISpeedyConfiguration configuration = new PropertyLimitedConfiguration(
+                speedyConfiguration, maxRequestBodySize, maxQueryStringLength, maxFilterCount);
+        return new SpeedyFactory(configuration, configuration.getMaxRequestBodySize(),
+                new ObservedRequests(observationRegistry.getIfUnique(() -> ObservationRegistry.NOOP)));
     }
 
     @Bean
