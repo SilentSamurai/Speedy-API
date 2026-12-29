@@ -29,6 +29,6 @@ public enum SpeedyRequestType {
     /// DELETE /{Entity}/$delete — bulk delete by PK array.
     DELETE,
 
-    /// GET / or GET /{Entity} — server/entity metadata description.
+    /// GET /$metadata or GET /{Entity}/$metadata — description of all entities.
     METADATA
 }

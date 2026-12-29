@@ -60,6 +60,10 @@ The operation chains, without the no-op `HeadHandler` and `TailHandler` at eithe
 the caller may know: static gate, then request policy, then database lookups. A write that returns the row is also a
 read, so its chain ends with `ReadFieldFilterHandler`.
 
+**Every operation has one method and path.** Applications protect these URLs with rules of their own, so a second URL for an
+operation is a way around them. (`$metadata` is the exception: it is also there below each entity.) `ResourcePath` holds the
+table of all operations and is the only code that reads the path; do not cut or match parts of it anywhere else.
+
 **A group has no rows to filter.** What a number was calculated from cannot be told afterwards, so `$aggregate` decides
 everything in `AggregatePolicyHandler`, before the query. Row rules reach a query only through `ReadPolicy`, which combines
 them with the caller's filter by AND, also if that filter starts with `$or`.
@@ -77,7 +81,7 @@ for a write. Both get its values from `ComparedValue`, so that they decide the s
 |------------------------------------|--------------|
 | `UriParserHandler`                 | Parses the request URI via `SpeedyUriContext` into the target `EntityMetadata` and a `SpeedyQuery`. |
 | `RequestParserHandler`             | Reads the HTTP method (HEAD counts as GET), headers and raw body, enforcing the body size limit. |
-| `OperationResolverHandler`         | Maps HTTP method + URI suffix (`$query`, `$aggregate`, `$create`, `$update`, `$delete`, `$metadata`) to a `SpeedyRequestType`. |
+| `OperationResolverHandler`         | Finds the `SpeedyRequestType` for the method and path in the table of `ResourcePath`; refuses what is not in it. |
 | `ParserSelectionHandler` / `SerializerSelectionHandler` | Select the wire format from `Content-Type` / `Accept` via `ContentNegotiationManager`. |
 | `{Query,Aggregate,Create,Update,Delete}BodyParserHandler` | Parse the body into the matching `SpeedyBody`. No database access and no authorization here. |
 | `SpeedyActionCheckHandler`         | Static `@SpeedyAction` gate, parameterized by `PermissionType`. |
@@ -174,6 +178,9 @@ Exception hierarchy: `SpeedyHttpException` (checked) with subclasses `BadRequest
 exception into a status and message, asking the application's `@SpeedyControllerAdvice` handlers first and masking the
 message of unhandled 5xx errors. The response (`{"status":..., "message":..., "timestamp":...}`) is written with the
 negotiated serializer. Native database errors are translated by `SpeedyBackend.classify()`.
+
+A 4xx is logged as one line at WARN that names the root cause if the refusal goes back to one, with the stack trace at DEBUG;
+a 5xx is logged at ERROR with its stack trace.
 
 Validation errors from `DefaultFieldValidator` are accumulated and thrown as a single `BadRequestException`.
 
@@ -312,6 +319,9 @@ log.info("Entity #{} failed: {}",i, e.getMessage());
 ```java
 log.info("Entity #{} failed",i, e);
 ```
+
+The one exception is a request that the caller got wrong: `SpeedyFactory.logFailure` writes one line and keeps the stack
+trace for DEBUG.
 
 ### CI/CD
 

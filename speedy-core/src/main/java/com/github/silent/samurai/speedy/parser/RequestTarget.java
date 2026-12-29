@@ -3,11 +3,8 @@ package com.github.silent.samurai.speedy.parser;
 import com.github.silent.samurai.speedy.enums.SpeedyHttpMethod;
 import com.github.silent.samurai.speedy.enums.SpeedyRequestType;
 import com.github.silent.samurai.speedy.exceptions.BadRequestException;
-import com.github.silent.samurai.speedy.handlers.OperationResolverHandler;
 import com.github.silent.samurai.speedy.interfaces.metadata.MetaModel;
 import jakarta.servlet.http.HttpServletRequest;
-
-import java.util.List;
 
 /// What a request is about, read from its method and path alone.
 ///
@@ -20,28 +17,19 @@ import java.util.List;
 public record RequestTarget(String entity, SpeedyRequestType operation) {
 
     public static RequestTarget of(HttpServletRequest request, MetaModel metaModel) {
-        List<String> path = path(request);
-        if (path.isEmpty()) {
-            return new RequestTarget(null, null);
-        }
-        String entity = path.get(0);
-        return new RequestTarget(
-                metaModel.hasEntityMetadata(entity) ? entity : null,
-                operation(request.getMethod(), path.get(path.size() - 1)));
-    }
-
-    private static List<String> path(HttpServletRequest request) {
+        ResourcePath path;
         try {
-            return SpeedyUriComponents.parse(SpeedyUriContext.withoutBasePath(request.getRequestURI()))
-                    .getPathSegments();
+            path = ResourcePath.of(request.getRequestURI());
         } catch (IllegalArgumentException e) {
-            return List.of(); // wrongly encoded, which parsing the URL reports to the caller
+            return new RequestTarget(null, null); // wrongly encoded, which parsing the URL reports to the caller
         }
+        boolean known = path.entity() != null && metaModel.hasEntityMetadata(path.entity());
+        return new RequestTarget(known ? path.entity() : null, operation(request.getMethod(), path));
     }
 
-    private static SpeedyRequestType operation(String method, String actionSuffix) {
+    private static SpeedyRequestType operation(String method, ResourcePath path) {
         try {
-            return OperationResolverHandler.resolve(SpeedyHttpMethod.fromRequest(method), actionSuffix);
+            return path.operation(SpeedyHttpMethod.fromRequest(method));
         } catch (BadRequestException e) {
             return null;
         }

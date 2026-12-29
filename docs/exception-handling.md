@@ -17,13 +17,34 @@ When an exception is thrown during request processing, Speedy resolves the HTTP 
 4. **Fallback** → 500
 
 A write that violates a database constraint, such as a duplicate unique value, is reported as `BadRequestException` with
-the message `Invalid Request`. The database's own error is only logged, since it would reveal table and column names.
+the message `Invalid Request`. The database's own error is only [logged](#logging), since it would reveal table and column
+names.
 
 ### Message Behavior
 
 - **4xx responses**: The handler message or exception message is **exposed** to the client.
 - **5xx responses**: The message is **masked** to `"Internal Server Error"`, unless a custom advice handler returned one:
   that message is sent as it is, so do not put internal details in it.
+
+### Logging
+
+A **4xx** is the caller's mistake, so it takes one line at `WARN`. If it goes back to an error of the database or of your
+own code, the line names it. Texts are cut after 300 characters.
+
+```text
+WARN  GET /speedy/v1/Category refused with 400: <message of the response>
+WARN  POST /speedy/v1/Category/$create refused with 400: Invalid Request, caused by <exception and its message>
+```
+
+A **5xx** is logged at `ERROR` with its stack trace.
+
+To see the stack trace of a 4xx as well:
+
+```properties
+logging.level.com.github.silent.samurai.speedy.SpeedyFactory=DEBUG
+```
+
+To leave out the 4xx lines, set the same logger to `ERROR`.
 
 ### Custom Exception Handling
 
