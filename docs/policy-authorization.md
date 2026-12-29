@@ -163,8 +163,6 @@ together, not one by one, also for a whole page of results or a bulk write. Some
 - If the row links to nothing, or to a row that does not exist, all linked fields are [empty](#empty-values).
 - `category` alone stands for the key of the category, so `Map.of("category", "7")` works too.
 - A read rule applies in the same way to rows that `$expand` adds to the response.
-- A conditional `READ` allow becomes part of the query, and a query cannot use `$in` or `$nin` on a linked field: every
-  read would fail with `400`. Use `$or` there.
 
 ### Variables
 
@@ -187,8 +185,8 @@ is one [without an answer](#conditions-without-an-answer).
 ### Conditions without an answer
 
 Some conditions cannot be decided: one that names a field the entity does not have or is not valid for another reason,
-one that uses a variable that is not set for this caller or puts a variable in a list, and one that asks whether a number
-is below or above a text. Such a rule fails closed:
+such as an empty `$or`, one that uses a variable that is not set for this caller or puts a variable in a list, and one
+that asks whether a number is below or above a text. Such a rule fails closed:
 
 - An `ALLOW` with it grants nothing. For `READ`, it finds no rows.
 - A `DENY` with it applies to every row, and Speedy logs a warning with the name of the rule.

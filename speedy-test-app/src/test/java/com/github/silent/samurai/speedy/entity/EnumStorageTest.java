@@ -21,7 +21,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -200,6 +199,64 @@ class EnumStorageTest {
         assertEquals(List.of(0, 1, 2), valuesOf(field, ownRows()), "3 is only a limit");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"keyPriority", "plain", "asText", "asLetter", "asPoints"})
+    void rowsAreSortedInTheOrderOfTheEnum(String field) throws Exception {
+        saveWithJpa(TaskPriority.MEDIUM, TaskDifficulty.MEDIUM, Visibility.PRIVATE);
+        saveWithJpa(TaskPriority.HIGH, TaskDifficulty.HARD, Visibility.PRIVATE);
+        saveWithJpa(TaskPriority.LOW, TaskDifficulty.EASY, Visibility.PRIVATE);
+
+        for (String direction : List.of("ASC", "DESC")) {
+            List<Integer> expected = direction.equals("ASC") ? List.of(0, 1, 2) : List.of(2, 1, 0);
+            assertEquals(expected, inOrder("/" + field, send(HttpMethod.POST, "/$query", """
+                    {"$where": {"id": "%s"}, "$orderBy": {"%s": "%s"}}
+                    """.formatted(id, field, direction))), direction);
+            assertEquals(expected, inOrder("/group/" + field, groups(field,
+                    "\"$orderBy\": {\"%s\": \"%s\"},".formatted(field, direction))), "groups " + direction);
+        }
+        assertEquals(List.of(0, 1, 2), inOrder("/group/" + field, groups(field, "")), "groups come in this order too");
+    }
+
+    private JsonNode groups(String field, String order) throws Exception {
+        return send(HttpMethod.POST, "/$aggregate", """
+                {"$where": {"id": "%s"}, "$groupBy": [{"field": "%s"}], %s
+                 "$aggregate": {"rows": {"function": "count"}}}
+                """.formatted(id, field, order));
+    }
+
+    private static List<Integer> inOrder(String path, JsonNode rows) {
+        List<Integer> values = new ArrayList<>();
+        rows.forEach(row -> values.add(row.at(path).asInt()));
+        return values;
+    }
+
+    /// 4294967296 has the same last 32 bits as 0.
+    @ParameterizedTest
+    @CsvSource({"json, 1.5", "json, 4294967296", "json, 1e30", "json, -1", "yaml, 1.5", "yaml, 4294967296", "yaml, -1"})
+    void aNumberThatIsNoPositionIsRefused(String format, String number) throws Exception {
+        for (String field : List.of("plain", "asText", "asLetter")) {
+            MockHttpServletResponse created = respond(HttpMethod.POST, "/$create", format,
+                    "[{\"id\": \"%s\", \"keyPriority\": 0, \"%s\": %s}]".formatted(id, field, number));
+            assertEquals(400, created.getStatus(), field + ": " + created.getContentAsString());
+
+            MockHttpServletResponse found = respond(HttpMethod.POST, "/$query", format,
+                    "{\"$where\": {\"%s\": %s}}".formatted(field, number));
+            assertEquals(400, found.getStatus(), field + ": " + found.getContentAsString());
+        }
+        assertEquals(0, allRows().size());
+    }
+
+    /// It is the same number, and some clients write it like this.
+    @ParameterizedTest
+    @ValueSource(strings = {"json", "yaml"})
+    void aPositionMayHaveADecimalPoint(String format) throws Exception {
+        MockHttpServletResponse created = respond(HttpMethod.POST, "/$create", format,
+                "[{\"id\": \"%s\", \"keyPriority\": 0, \"plain\": 2.0}]".formatted(id));
+
+        assertEquals(200, created.getStatus(), created.getContentAsString());
+        assertEquals(2, onlyRow(allRows()).path("plain").asInt());
+    }
+
     private static List<Integer> valuesOf(String field, Iterable<JsonNode> rows) {
         List<Integer> values = new ArrayList<>();
         rows.forEach(row -> values.add(row.path(field).asInt()));
@@ -265,13 +322,17 @@ class EnumStorageTest {
     }
 
     private JsonNode send(HttpMethod method, String operation, String body) throws Exception {
-        MockHttpServletResponse response = mvc.perform(
-                        request(method, SpeedyConstants.URI + "/EnumStorageEntity" + operation)
-                                .contentType(MediaType.APPLICATION_JSON).content(body)
-                                .requestAttr(PolicyTestConfiguration.AUTH_CONTEXT_ATTRIBUTE, caller))
-                .andReturn().getResponse();
+        MockHttpServletResponse response = respond(method, operation, "json", body);
         assertEquals(200, response.getStatus(), response.getContentAsString());
         return CommonUtil.json().readTree(response.getContentAsString()).path("payload");
+    }
+
+    private MockHttpServletResponse respond(HttpMethod method, String operation, String format, String body) throws Exception {
+        return mvc.perform(
+                        request(method, SpeedyConstants.URI + "/EnumStorageEntity" + operation)
+                                .contentType("application/" + format).content(body)
+                                .requestAttr(PolicyTestConfiguration.AUTH_CONTEXT_ATTRIBUTE, caller))
+                .andReturn().getResponse();
     }
 
     private static JsonNode onlyRow(Iterable<JsonNode> payload) {

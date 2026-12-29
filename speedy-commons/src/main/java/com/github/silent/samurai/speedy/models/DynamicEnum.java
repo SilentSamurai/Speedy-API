@@ -49,8 +49,8 @@ public class DynamicEnum {
         return Optional.ofNullable(byName.get(name));
     }
 
-    public Optional<Variant> fromCode(int code) {
-        return Optional.ofNullable(byCode.get(code));
+    public Optional<Variant> fromCode(long code) {
+        return code == (int) code ? Optional.ofNullable(byCode.get((int) code)) : Optional.empty();
     }
 
     public List<Variant> values() {

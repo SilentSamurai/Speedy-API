@@ -9,6 +9,7 @@ import com.github.silent.samurai.speedy.jooq.impl.Dialects;
 import org.jooq.*;
 import org.jooq.Record;
 import org.jooq.impl.DSL;
+import org.jooq.impl.SQLDataType;
 
 
 import java.util.ArrayList;
@@ -92,6 +93,18 @@ public class JooqUtil {
     /// which is what {@link #getTypedField} types the column as.
     public static Field<Object> comparable(Field<Object> column, FieldMetadata fieldMetadata, SQLDialect dialect) {
         return Dialects.forJooq(dialect).comparisonField(column, conversionField(fieldMetadata).getColumnType());
+    }
+
+    /// {@code value} to compare {@code column} with. jOOQ gives a value the type of the column and cuts off
+    /// what does not fit, so an INTEGER column with 1 would equal 4294967297. Such a value stays as it is.
+    static Param<Object> comparedValue(Field<Object> column, Object value) {
+        if (value instanceof Long number) {
+            Class<?> type = column.getType();
+            if (type == Integer.class && number != number.intValue() || type == Short.class && number != number.shortValue()) {
+                return DSL.val(value, (DataType<Object>) (DataType<?>) SQLDataType.BIGINT);
+            }
+        }
+        return DSL.value(value);
     }
 
     /// The field's own column, in comparable form. The shorthand for the key paths, which compare a

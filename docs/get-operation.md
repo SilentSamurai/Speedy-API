@@ -125,6 +125,8 @@ well-formed key that matches nothing is `404 Not Found` (and an *incomplete* com
 
 - One pair of single or double quotes around a value is optional and is removed. Everything inside it is the value,
   including spaces and further quotes.
+- A number or boolean field needs such a value: `active=yes` is rejected with `400`. `1` and `0` stand for true and
+  false.
 - Encode names and values, but not the `=` and `&` between them.
 - The spaces around `?`, `=` and `&` in the examples below are only there for readability.
 - Filters are combined with AND, and each compares for equality. A field can be given once. For ranges, `$or`, `$in` and

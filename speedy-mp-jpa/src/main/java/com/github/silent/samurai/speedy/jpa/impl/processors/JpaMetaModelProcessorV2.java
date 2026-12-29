@@ -255,6 +255,11 @@ public class JpaMetaModelProcessorV2 implements MetaModelProcessor {
             fieldMetadata.nullable(nullable);
         }
 
+        if (columnAnnotation == null && joinColumns.isEmpty() && !isId
+                && attribute instanceof SingularAttribute<?, ?> singular) {
+            fieldMetadata.nullable(singular.isOptional()); // As the column that JPA makes for it.
+        }
+
         GeneratedValue generatedValueAnnotation = AnnotationUtils.getAnnotation(field, GeneratedValue.class);
         if (generatedValueAnnotation != null) {
             if (isId) {
@@ -637,6 +642,20 @@ public class JpaMetaModelProcessorV2 implements MetaModelProcessor {
     }
 
     String findDbColumnName(Attribute<?, ?> attribute, Class<?> entityClass, Field field, Member member) {
+        String declaredName = findDeclaredColumnName(field);
+        if (!declaredName.isEmpty()) {
+            return declaredName;
+        }
+        String columnName = HibernateMapping.columnNameOf(entityManagerFactory, entityClass, attribute.getName());
+        if (columnName == null) {
+            throw new RuntimeException(String.format("no column found for %s.%s, add a @Column or @JoinColumn with a name",
+                    entityClass.getSimpleName(), attribute.getName()));
+        }
+        return columnName;
+    }
+
+    /// Empty if no annotation has a name for the column.
+    private static String findDeclaredColumnName(Field field) {
         Column columnAnnotation = AnnotationUtils.getAnnotation(field, Column.class);
         if (columnAnnotation != null) {
             return columnAnnotation.name();
@@ -654,7 +673,7 @@ public class JpaMetaModelProcessorV2 implements MetaModelProcessor {
         if (!joinColumns.isEmpty()) {
             return joinColumns.get(0).name();
         }
-        throw new RuntimeException("no column annotation found");
+        return "";
     }
 
     /// The {@code @JoinColumn}s declared on {@code field}, whether written as a single

@@ -201,6 +201,8 @@ class SpeedyCompositeKeyTest {
                 HttpClientErrorException.class,
                 () -> apiInstance.bulkDeleteOrder(List.of(key("7", "6"))));
         Assertions.assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        Assertions.assertTrue(ex.getResponseBodyAsString().contains("Order{productId=7, supplierId=6}"),
+                ex.getResponseBodyAsString());
     }
 
     /* -------------------------------------------------------------------- */

@@ -14979,6 +14979,361 @@
         }
       }
     },
+    "/speedy/v1/UnnamedColumnEntity": {
+      "get": {
+        "tags": [
+          "UnnamedColumnEntity"
+        ],
+        "summary": "Get a(n) UnnamedColumnEntity",
+        "operationId": "GetUnnamedColumnEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "description": "id field value.",
+            "allowEmptyValue": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "successful fetch.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "FilteredUnnamedColumnEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UnnamedColumnEntity"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/UnnamedColumnEntity/$aggregate": {
+      "post": {
+        "tags": [
+          "UnnamedColumnEntity"
+        ],
+        "summary": "Calculate numbers over groups of UnnamedColumnEntity",
+        "operationId": "AggregateUnnamedColumnEntity",
+        "requestBody": {
+          "description": "What to group by and what to calculate",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/AggregateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "UnnamedColumnEntityAggregateResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UnnamedColumnEntityAggregateRow"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totalPages": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/UnnamedColumnEntity/$create": {
+      "post": {
+        "tags": [
+          "UnnamedColumnEntity"
+        ],
+        "summary": "Bulk create UnnamedColumnEntity",
+        "operationId": "BulkCreateUnnamedColumnEntity",
+        "requestBody": {
+          "description": "Fields needed for creation",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CreateUnnamedColumnEntityRequest"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "successful creation.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "BulkCreateUnnamedColumnEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UnnamedColumnEntityKey"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/UnnamedColumnEntity/$delete": {
+      "delete": {
+        "tags": [
+          "UnnamedColumnEntity"
+        ],
+        "summary": "Bulk delete UnnamedColumnEntity",
+        "operationId": "BulkDeleteUnnamedColumnEntity",
+        "requestBody": {
+          "description": "Fields needed for deletion",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UnnamedColumnEntityKey"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "successful deletion.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "BulkDeleteUnnamedColumnEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UnnamedColumnEntityKey"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/UnnamedColumnEntity/$query": {
+      "post": {
+        "tags": [
+          "UnnamedColumnEntity"
+        ],
+        "summary": "Filter UnnamedColumnEntity",
+        "operationId": "QueryUnnamedColumnEntity",
+        "requestBody": {
+          "description": "Fields needed for creation",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "example": "{\n    \"$from\": \"Resource\",\n    \"$where\": {\n        \"id\": \"abcd-efgh\",\n        \"cost\": {\n            \"$eq\": \"0\",\n            \"$ne\": \"0\",\n            \"$lt\": \"0\",\n            \"$gt\": \"0\",\n            \"$matches\": \"cat*\",\n            \"$in\": [\n                0,\n                2,\n                1\n            ],\n            \"$nin\": [\n                0,\n                1\n            ]\n        },\n        \"$and\": [\n            {\n                \"id\": \"1\"\n            },\n            {\n                \"desc\": \"desc1\"\n            }\n        ],\n        \"$or\": [\n            {\n                \"id\": \"1\"\n            },\n            {\n                \"desc\": \"desc1\"\n            }\n        ]\n    },\n    \"$orderBy\": {\n        \"id\": \"ASC\"\n    },\n    \"$expand\": [\n        \"relation\"\n    ],\n    \"$page\": {\n        \"$index\": 0,\n        \"$size\": 100\n    }\n}"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "successful fetch.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "FilteredUnnamedColumnEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UnnamedColumnEntity"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/speedy/v1/UnnamedColumnEntity/$update": {
+      "put": {
+        "tags": [
+          "UnnamedColumnEntity"
+        ],
+        "summary": "Replace a(n) UnnamedColumnEntity",
+        "operationId": "ReplaceUnnamedColumnEntity",
+        "requestBody": {
+          "description": "Complete representation of the resource",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UpdateUnnamedColumnEntityRequest"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "successful replace.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "UpdateUnnamedColumnEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UnnamedColumnEntity"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "UnnamedColumnEntity"
+        ],
+        "summary": "Partially update a(n) UnnamedColumnEntity",
+        "operationId": "UpdateUnnamedColumnEntity",
+        "requestBody": {
+          "description": "Fields to update (partial)",
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UpdateUnnamedColumnEntityRequest"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "successful update.",
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "title": "UpdateUnnamedColumnEntityResponse",
+                  "type": "object",
+                  "properties": {
+                    "payload": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UnnamedColumnEntity"
+                      }
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "pageIndex": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/speedy/v1/User": {
       "get": {
         "tags": [
@@ -17239,6 +17594,36 @@
           }
         }
       },
+      "CreateUnnamedColumnEntityRequest": {
+        "required": [
+          "id",
+          "homeTown",
+          "visitCount",
+          "mainCategory"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "homeTown": {
+            "type": "string"
+          },
+          "nickName": {
+            "type": "string"
+          },
+          "visitCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mainCategory": {
+            "$ref": "#/components/schemas/CategoryKey"
+          },
+          "otherCategory": {
+            "$ref": "#/components/schemas/CategoryKey"
+          }
+        }
+      },
       "CreateUserRequest": {
         "required": [
           "name",
@@ -18832,6 +19217,55 @@
           }
         }
       },
+      "UnnamedColumnEntity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "homeTown": {
+            "type": "string"
+          },
+          "nickName": {
+            "type": "string"
+          },
+          "visitCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mainCategory": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "otherCategory": {
+            "$ref": "#/components/schemas/Category"
+          }
+        }
+      },
+      "UnnamedColumnEntityAggregateRow": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/UnnamedColumnEntity"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "UnnamedColumnEntityKey": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
       "UpdateAliasedCategoryRefEntityRequest": {
         "required": [
           "id",
@@ -19861,6 +20295,36 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "UpdateUnnamedColumnEntityRequest": {
+        "required": [
+          "id",
+          "homeTown",
+          "visitCount",
+          "mainCategory"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "homeTown": {
+            "type": "string"
+          },
+          "nickName": {
+            "type": "string"
+          },
+          "visitCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mainCategory": {
+            "$ref": "#/components/schemas/CategoryKey"
+          },
+          "otherCategory": {
+            "$ref": "#/components/schemas/CategoryKey"
           }
         }
       },

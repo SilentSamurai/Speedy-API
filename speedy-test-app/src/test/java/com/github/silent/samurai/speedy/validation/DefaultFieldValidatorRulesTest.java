@@ -57,7 +57,7 @@ class DefaultFieldValidatorRulesTest {
                     .field("invoiceNo", "not-a-number")
                     .execute()
                     .expectBadRequest()
-                    .expectJsonPath("$.message", containsString("Invalid Request"));
+                    .expectJsonPath("$.message", containsString("invoiceNo must be a number"));
         }
 
         @Test
@@ -71,7 +71,8 @@ class DefaultFieldValidatorRulesTest {
                     .field("dueAmount", 100.0)
                     .field("invoiceDate", "2024-01-01T00:00:00")
                     .execute()
-                    .expectOk();
+                    .expectBadRequest()
+                    .expectJsonPath("$.message", containsString("paid must be a number"));
         }
     }
 

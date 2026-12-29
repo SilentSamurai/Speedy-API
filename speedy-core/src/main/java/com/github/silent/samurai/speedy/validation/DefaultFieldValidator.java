@@ -62,9 +62,10 @@ public class DefaultFieldValidator {
     /// entirely, and a value that cannot fit its column is not something an application should be
     /// able to opt out of — it is a storage fact, not a policy.
     ///
-    /// Today that is column width. Most databases enforce it themselves, so Speedy never had to;
-    /// SQLite does not enforce VARCHAR length at all, so without this check the same over-long value
-    /// is rejected on one backend and accepted on another.
+    /// Today that is column width and the range of an integer column. Most databases enforce the width
+    /// themselves, so Speedy never had to; SQLite does not enforce VARCHAR length at all, so without this
+    /// check the same over-long value is rejected on one backend and accepted on another. A number that is
+    /// too large never reaches the database as it is: the query builder cuts it to the column type.
     public void validateSchemaConstraints(EntityMetadata entityMetadata, SpeedyEntity entity)
             throws BadRequestException {
         List<String> errors = new ArrayList<>();
@@ -74,6 +75,7 @@ public class DefaultFieldValidator {
             }
             checkMaxLength(fieldMetadata, entity.get(fieldMetadata), errors);
             checkNumericPrecision(fieldMetadata, entity.get(fieldMetadata), errors);
+            checkIntegerRange(fieldMetadata, entity.get(fieldMetadata), fieldMetadata.getOutputPropertyName(), errors);
         }
         throwIfErrors(errors);
     }
@@ -87,6 +89,30 @@ public class DefaultFieldValidator {
         if (length > maxLength) {
             errors.add(fieldMetadata.getOutputPropertyName()
                     + " must be at most " + maxLength + " characters, got " + length);
+        }
+    }
+
+    /// An association stores the key it links to, so the limits of that key apply.
+    private static void checkIntegerRange(FieldMetadata fieldMetadata, SpeedyValue value, String name, List<String> errors) {
+        if (value instanceof SpeedyEntity linked) {
+            for (KeyFieldMetadata keyField : linked.getMetadata().getKeyFields()) {
+                if (linked.has(keyField)) {
+                    checkIntegerRange(keyField, linked.get(keyField), name + "." + keyField.getOutputPropertyName(), errors);
+                }
+            }
+            return;
+        }
+        if (value == null || !value.isInt() || fieldMetadata.getColumnType() == null) {
+            return;
+        }
+        long number = value.asInt();
+        long max = switch (fieldMetadata.getColumnType()) {
+            case INTEGER -> Integer.MAX_VALUE;
+            case SMALLINT -> Short.MAX_VALUE;
+            default -> Long.MAX_VALUE;
+        };
+        if (number > max || number < -max - 1) {
+            errors.add("%s must be between %d and %d, got %d".formatted(name, -max - 1, max, number));
         }
     }
 

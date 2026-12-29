@@ -14,6 +14,7 @@ import com.github.silent.samurai.speedy.interfaces.query.*;
 import com.github.silent.samurai.speedy.conversion.registry.JavaTypeRegistry;
 import com.github.silent.samurai.speedy.models.SpeedyCollection;
 import com.github.silent.samurai.speedy.models.SpeedyQueryImpl;
+import com.github.silent.samurai.speedy.serialization.ScalarInput;
 import com.github.silent.samurai.speedy.utils.Speedy;
 import lombok.Builder;
 import lombok.Getter;
@@ -70,7 +71,12 @@ public class SpeedyUriContext {
         if (valueType != ValueType.TEXT) {
             literal = literal.strip();
         }
-        return javaTypeRegistry.toSpeedy(javaTypeRegistry.parseString(literal, valueType.javaTypeClass()), valueType);
+        return switch (valueType) {
+            case BOOL -> ScalarInput.bool(literal, metadata);
+            case INT -> ScalarInput.wholeNumber(ScalarInput.number(literal, metadata), metadata);
+            case FLOAT -> ScalarInput.decimal(ScalarInput.number(literal, metadata).doubleValue(), metadata);
+            default -> javaTypeRegistry.toSpeedy(javaTypeRegistry.parseString(literal, valueType.javaTypeClass()), valueType);
+        };
     }
 
     private static String unquote(String symbol) {

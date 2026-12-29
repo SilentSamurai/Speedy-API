@@ -31,7 +31,7 @@ public class EnumRule implements FieldRule {
                 return;
             }
             long code = val.isEnumOrd() ? val.asEnumOrd() : val.asInt();
-            if (fm.getDynamicEnum() != null && fm.getDynamicEnum().fromCode((int) code).isEmpty()) {
+            if (fm.getDynamicEnum() != null && fm.getDynamicEnum().fromCode(code).isEmpty()) {
                 errors.add(fm.getOutputPropertyName() + " has invalid enum value " + code);
             }
         }

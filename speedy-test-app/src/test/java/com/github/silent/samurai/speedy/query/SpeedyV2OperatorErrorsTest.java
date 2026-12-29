@@ -94,10 +94,6 @@ class SpeedyV2OperatorErrorsTest {
             postQueryWithMessage(body, "only text values are supported for $matches");
         }
 
-        /// The parser coerces "2024*" via JsonStructureReader.readField which
-        /// rejects it at the DateTime-ISO-format check before JooqQueryBuilder.matchPredicate
-        /// ever runs. This produces a less-precise "must be ISO_DATE_TIME" error instead
-        /// of "only text values are supported for $matches". The test reflects current behaviour.
         @Test
         @DisplayName("$matches on LocalDateTime field returns 400")
         void matchesOnDateTime() throws Exception {
@@ -105,44 +101,7 @@ class SpeedyV2OperatorErrorsTest {
             body.put("$from", "Customer");
             ObjectNode where = body.putObject("$where");
             where.putObject("createdAt").put("$matches", "2024*");
-            postQueryWithMessage(body, "DateTime value must be a string with ISO_DATE_TIME");
-        }
-    }
-
-    /// --- Gap 35: $in / $nin with association fields ---
-    ///
-    /// The parser successfully builds the condition (text values are coerced
-    /// via JsonStructureReader.readField), but JooqQueryBuilder.inPredicate /
-    /// notInPredicate checks fieldMetadata.isAssociation() at query execution
-    /// time and throws "COLLECTION of Association Operation not supported".
-
-    @Nested
-    @DisplayName("$in / $nin with association collection")
-    class InNotInAssociation {
-
-        @Test
-        @DisplayName("$in on association with collection returns 400")
-        void inOnAssociationCollection() throws Exception {
-            ObjectNode body = CommonUtil.json().createObjectNode();
-            body.put("$from", "Product");
-            ObjectNode where = body.putObject("$where");
-            where.putObject("category")
-                    .putArray("$in")
-                    .add("cat-1-1")
-                    .add("cat-2-2");
-            postQueryWithMessage(body, "COLLECTION of Association Operation not supported");
-        }
-
-        @Test
-        @DisplayName("$nin on association with collection returns 400")
-        void ninOnAssociationCollection() throws Exception {
-            ObjectNode body = CommonUtil.json().createObjectNode();
-            body.put("$from", "Product");
-            ObjectNode where = body.putObject("$where");
-            where.putObject("category")
-                    .putArray("$nin")
-                    .add("cat-1-1");
-            postQueryWithMessage(body, "COLLECTION of Association Operation not supported");
+            postQueryWithMessage(body, "only text values are supported for $matches");
         }
     }
 

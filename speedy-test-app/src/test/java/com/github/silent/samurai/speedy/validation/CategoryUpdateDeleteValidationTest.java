@@ -123,7 +123,7 @@ class CategoryUpdateDeleteValidationTest {
                     .execute()
                     .expectNotFound();
 
-            assertThat(result.responseBody(), containsString("entity not found"));
+            assertThat(result.responseBody(), containsString("entity not found: Category{id=}"));
         }
 
         @Test

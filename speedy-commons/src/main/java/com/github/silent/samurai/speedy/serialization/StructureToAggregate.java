@@ -263,6 +263,9 @@ public class StructureToAggregate {
                 parts.add(part);
             }
         }
+        if (operator == ConditionOperator.OR && parts.isEmpty()) {
+            throw new BadRequestException("$or needs at least one condition"); // As in $where.
+        }
         return combined(operator, parts);
     }
 
