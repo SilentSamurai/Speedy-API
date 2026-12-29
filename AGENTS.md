@@ -31,7 +31,7 @@ Processing is orchestrated in phases via **multiple sub-chains** (each a `List<H
 loop in `DefaultSpeedyEngine.run()`). The switch dispatch lives in `processReqV2()` itself, not inside a handler.
 
 ```
-SpeedyFactory.processReqV2()
+SpeedyFactory.processReqV2()            — tells the SpeedyRequestListener before step 1 and after step 8
 ├── 1. engine.prepare(ctx)              — QueryProcessor (cached per DataSource) and PolicyEngine for this caller
 ├── 2. engine.parseUri(ctx)             — UriParserHandler
 ├── 3. engine.parseHeaders(ctx)         — RequestParserHandler
@@ -101,6 +101,13 @@ for a write. Both get its values from `ComparedValue`, so that they decide the s
 
 Sub-chains are assembled inline in the `DefaultSpeedyEngine` constructor. Handlers do **not** hold a `next` reference.
 
+### Metrics
+
+`SpeedyFactory` tells a `SpeedyRequestListener` (commons) about every request, also about refused ones. Entity and
+operation come from `RequestTarget`, which reads only the method and path. In the starter, `ObservedRequests` turns this
+into the Micrometer observation `speedy.requests`; `speedy-core` knows neither Micrometer nor Spring. Labels must have few
+possible values: never a row key, a user, or text from the URL that is not a known entity.
+
 ### SpeedyContext (Mutable State Object)
 
 `SpeedyContext` flows through the entire chain. It is a typed bag: values are stored under their class and read with
@@ -122,6 +129,8 @@ Users integrate by implementing **`ISpeedyConfiguration`**:
 - `getDialect()` — `SpeedyDialect` enum (H2, PostgreSQL, MySQL, etc.)
 - `authContextPerReq()` — what the current caller may do. **Defaults to denying everything**
 - `typeModules()`, limits such as `getMaxPageSize()`, and `queryBackend()` — optional
+
+A `SpeedyRequestListener` can be passed to the `SpeedyFactory` constructor; the starter uses it for metrics.
 
 Two more extension points are found through `ServiceLoader`: `QueryProcessorFactory` (persistence backend) and
 `ISpeedyIoProvider` (wire format).
@@ -274,7 +283,7 @@ decoupled from the database.
 | `speedy-io-*`                 | `json/`, `xml/`, `yaml/`                                                       | Unit tests for the wire formats |
 | `spring-boot-starter-speedy-api` | (root)                                                                      | Auto-configuration conditions and properties |
 | `speedy-client`               | `client/`                                                                      | Unit tests for builders, formats, transports |
-| `speedy-test-app`             | `url/`, `query/`, `entity/`, `client/`, `policy/`, `bulk/`, `transaction/`, `io/`, `validation/` | **Integration tests** (`@SpringBootTest`) |
+| `speedy-test-app`             | `url/`, `query/`, `entity/`, `client/`, `policy/`, `bulk/`, `transaction/`, `io/`, `validation/`, `metrics/` | **Integration tests** (`@SpringBootTest`) |
 
 ### Integration Test Structure (`speedy-test-app`)
 

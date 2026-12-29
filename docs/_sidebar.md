@@ -16,6 +16,7 @@
 * [Conditional Requests / ETags](conditional-requests.md)
 * [Speedy Events](speedy-events.md)
 * [Exception Handling](exception-handling.md)
+* [Metrics](metrics.md)
 * [Custom Types](custom-types.md)
 * [Speedy Jpa](speedy-jpa.md)
 * [Java Client](java-client.md)

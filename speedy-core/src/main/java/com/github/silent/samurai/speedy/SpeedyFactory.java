@@ -10,6 +10,7 @@ import com.github.silent.samurai.speedy.exceptions.InternalServerError;
 import com.github.silent.samurai.speedy.exceptions.SpeedyHttpException;
 import com.github.silent.samurai.speedy.enums.SpeedyRequestType;
 import com.github.silent.samurai.speedy.interfaces.*;
+import com.github.silent.samurai.speedy.interfaces.SpeedyRequestListener.RunningRequest;
 import com.github.silent.samurai.speedy.conversion.codec.ConversionContext;
 import com.github.silent.samurai.speedy.conversion.ext.SpeedyTypeModule;
 import com.github.silent.samurai.speedy.conversion.registry.JavaTypeRegistry;
@@ -24,6 +25,7 @@ import com.github.silent.samurai.speedy.interfaces.response.SpeedyResponse;
 import com.github.silent.samurai.speedy.metadata.MetadataBuilder;
 import com.github.silent.samurai.speedy.models.SpeedyErrorResponse;
 import com.github.silent.samurai.speedy.models.SpeedyHeaders;
+import com.github.silent.samurai.speedy.parser.RequestTarget;
 import com.github.silent.samurai.speedy.parser.SpeedyUriContext;
 import com.github.silent.samurai.speedy.context.SpeedyContext;
 import com.github.silent.samurai.speedy.utils.AdviceExceptionMapper;
@@ -59,12 +61,19 @@ public class SpeedyFactory {
     private final SpeedyEngine engine;
     private final ConversionContext conversionContext;
     private final ContentNegotiationManager contentNegotiationManager;
+    private final SpeedyRequestListener requestListener;
 
     public SpeedyFactory(ISpeedyConfiguration speedyConfiguration) throws SpeedyHttpException {
         this(speedyConfiguration, speedyConfiguration.getMaxRequestBodySize());
     }
 
     public SpeedyFactory(ISpeedyConfiguration speedyConfiguration, long maxRequestBodySize) throws SpeedyHttpException {
+        this(speedyConfiguration, maxRequestBodySize, SpeedyRequestListener.NONE);
+    }
+
+    public SpeedyFactory(ISpeedyConfiguration speedyConfiguration, long maxRequestBodySize,
+                         SpeedyRequestListener requestListener) throws SpeedyHttpException {
+        this.requestListener = requestListener;
         this.speedyConfiguration = speedyConfiguration;
         this.maxRequestBodySize = maxRequestBodySize;
 
@@ -141,6 +150,8 @@ public class SpeedyFactory {
     public void processReqV2(HttpServletRequest request, HttpServletResponse response) throws IOException {
         // Start with the baseline JSON serializer as a fallback in case negotiation itself fails.
         IResponseSerializerV2 serializer = contentNegotiationManager.createDefaultSerializer();
+        RunningRequest runningRequest = requestStarted(request);
+        Throwable failure = null;
         try {
             // 1. Get the request. prepare() stores the QueryProcessor in ctx.
             SpeedyContext ctx = engine.newContext(request, response);
@@ -175,6 +186,7 @@ public class SpeedyFactory {
             // 6. Write the response.
             serializer.write(resp, response);
         } catch (Throwable e) {
+            failure = e;
             if (e instanceof Error) throw (Error) e;
             int status = exceptionMapper.getStatus(e);
             String message = exceptionMapper.getMessage(e);
@@ -191,7 +203,32 @@ public class SpeedyFactory {
                 response.flushBuffer();
             } catch (IOException e) {
                 log.debug("Failed to flush response buffer", e);
+            } finally {
+                requestFinished(runningRequest, response, failure);
             }
+        }
+    }
+
+    private RunningRequest requestStarted(HttpServletRequest request) {
+        try {
+            RequestTarget target = RequestTarget.of(request, metaModel);
+            return requestListener.requestStarted(target.entity(), target.operation());
+        } catch (RuntimeException e) {
+            log.warn("The request listener failed at the start of a request", e);
+            return (status, failure) -> {
+            };
+        }
+    }
+
+    private void requestFinished(RunningRequest runningRequest, HttpServletResponse response, Throwable failure) {
+        try {
+            // An Error leaves this method without a response; the servlet container answers it with a 500.
+            int status = failure instanceof Error
+                    ? HttpServletResponse.SC_INTERNAL_SERVER_ERROR
+                    : response.getStatus();
+            runningRequest.finished(status, failure);
+        } catch (RuntimeException e) {
+            log.warn("The request listener failed at the end of a request", e);
         }
     }
 
