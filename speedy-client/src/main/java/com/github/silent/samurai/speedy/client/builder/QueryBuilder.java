@@ -193,15 +193,22 @@ public class QueryBuilder {
     }
 
     /**
-     * Executes a count query and returns the count.
+     * Counts the entities that match the conditions. Everything else, such as the page or the selected
+     * fields, does not matter here and stays as it is for a later {@link #execute()}.
      *
      * @return the number of matching entities
      * @throws SpeedyException           on HTTP errors
      * @throws SpeedyConnectionException on network failures
      */
     public long count() {
-        String url = paths.countPath(entity);
-        String requestBody = format.write(body);
+        String url = paths.queryPath(entity);
+        ObjectNode countBody = mapper.createObjectNode();
+        countBody.put("$from", entity);
+        if (body.has("$where")) {
+            countBody.set("$where", body.get("$where"));
+        }
+        countBody.putArray("$select").add("$count");
+        String requestBody = format.write(countBody);
         SpeedyRequest request = new SpeedyRequest("POST", url, FormatHeaders.forBody(format), requestBody);
         try {
             SpeedyRawResponse response = sender.send(request);

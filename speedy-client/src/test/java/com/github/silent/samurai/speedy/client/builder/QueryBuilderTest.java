@@ -7,13 +7,16 @@ import com.github.silent.samurai.speedy.client.internal.PathBuilder;
 import com.github.silent.samurai.speedy.client.internal.RequestSender;
 import com.github.silent.samurai.speedy.client.internal.ResponseParser;
 import com.github.silent.samurai.speedy.client.transport.SpeedyRawResponse;
+import com.github.silent.samurai.speedy.client.transport.SpeedyRequest;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
@@ -173,12 +176,21 @@ class QueryBuilderTest {
 
     @Test
     void countShouldReturnLong() {
-        RequestSender sender = request -> new SpeedyRawResponse(200, Collections.emptyMap(),
-                "{\"count\":15}");
+        List<SpeedyRequest> sent = new ArrayList<>();
+        RequestSender sender = request -> {
+            sent.add(request);
+            return new SpeedyRawResponse(200, Collections.emptyMap(), "{\"count\":15}");
+        };
 
-        QueryBuilder builder = new QueryBuilder("User", paths, sender, mapper, parser);
-        long count = builder.where(condition("active", eq(true))).count();
+        QueryBuilder builder = new QueryBuilder("User", paths, sender, mapper, parser)
+                .where(condition("active", eq(true))).select("name").expand("Role").orderByAsc("name").pageSize(5);
+        JsonNode before = builder.build();
+        long count = builder.count();
+
         assertEquals(15, count);
+        assertEquals("POST " + paths.queryPath("User"), sent.get(0).method() + " " + sent.get(0).url());
+        assertEquals("{\"$from\":\"User\",\"$where\":{\"active\":{\"$eq\":true}},\"$select\":[\"$count\"]}", sent.get(0).body());
+        assertEquals(before, builder.build(), "counting must not change what execute() sends later");
     }
 
     @Test

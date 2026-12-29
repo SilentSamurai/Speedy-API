@@ -4,6 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -55,6 +60,16 @@ class FieldUtilTest {
         ObjectNode root = mapper.createObjectNode();
         FieldUtil.setField(root, "active", true);
         assertTrue(root.get("active").asBoolean());
+    }
+
+    @Test
+    void datesShouldBecomeIsoText() {
+        ObjectNode root = mapper.createObjectNode();
+        FieldUtil.setField(root, "day", LocalDate.of(2026, 2, 3));
+        FieldUtil.setField(root, "at", Instant.parse("2026-02-03T04:05:06Z"));
+        FieldUtil.setField(root, "zoned", ZonedDateTime.of(2026, 2, 3, 4, 5, 6, 0, ZoneId.of("Europe/Paris")));
+        assertEquals("{\"day\":\"2026-02-03\",\"at\":\"2026-02-03T04:05:06Z\",\"zoned\":\"2026-02-03T04:05:06+01:00\"}",
+                root.toString());
     }
 
     @Test

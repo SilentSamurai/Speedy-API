@@ -3,6 +3,8 @@ package com.github.silent.samurai.speedy.client.internal;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.time.temporal.Temporal;
+
 /**
  * Handles dot-notation field paths for create/update builders.
  *
@@ -53,6 +55,8 @@ public final class FieldUtil {
             current.put(leaf, (Byte) value);
         } else if (value instanceof Short) {
             current.put(leaf, (Short) value);
+        } else if (value instanceof Temporal) {
+            current.set(leaf, JsonValues.of(value));
         } else if (value == null) {
             current.putNull(leaf);
         } else {

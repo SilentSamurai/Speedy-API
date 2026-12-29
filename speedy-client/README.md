@@ -20,7 +20,7 @@ List<User> users = speedy.get("User")
 ```java
 Speedy speedy = Speedy.builder()
         .baseUrl("http://localhost:8080")
-        .transport(new RestTemplateTransport(new RestTemplate()))
+        .transport(new RestTemplateTransport())
         .build();
 
 User user = speedy.get("User")
@@ -28,6 +28,10 @@ User user = speedy.get("User")
         .execute()
         .first(User.class);
 ```
+
+`new RestTemplateTransport()` creates its own `RestTemplate`. To use yours, pass it in, for example with timeouts or
+interceptors. It must be able to send `PATCH`, which the `HttpURLConnection` behind a plain `new RestTemplate()` cannot:
+create it with `new RestTemplate(new JdkClientHttpRequestFactory())`.
 
 ### MockMvc Integration Testing
 

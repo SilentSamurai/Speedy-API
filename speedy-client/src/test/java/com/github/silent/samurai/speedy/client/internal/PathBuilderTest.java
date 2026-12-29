@@ -35,11 +35,6 @@ class PathBuilderTest {
     }
 
     @Test
-    void countPathShouldAppendSuffix() {
-        assertEquals("http://localhost:8080/speedy/v1/User/$count", paths.countPath("User"));
-    }
-
-    @Test
     void metadataPathShouldNotIncludeEntity() {
         assertEquals("http://localhost:8080/speedy/v1" + SpeedyEndpoint.METADATA.path(), paths.metadataPath());
     }
