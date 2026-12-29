@@ -7,11 +7,14 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
+import java.net.ProtocolException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -32,7 +35,7 @@ public class RestTemplateTransport implements SpeedyTransport {
     private final RestTemplate restTemplate;
 
     public RestTemplateTransport() {
-        this.restTemplate = new RestTemplate();
+        this.restTemplate = new RestTemplate(new JdkClientHttpRequestFactory());
         this.restTemplate.getMessageConverters().add(0,
                 new StringHttpMessageConverter(StandardCharsets.UTF_8));
     }
@@ -75,6 +78,12 @@ public class RestTemplateTransport implements SpeedyTransport {
 
             return new SpeedyRawResponse(statusCode, responseHeaders, body);
 
+        } catch (ResourceAccessException e) {
+            if (e.getCause() instanceof ProtocolException && "PATCH".equals(request.method())) {
+                throw new IOException("This RestTemplate cannot send PATCH requests. Create it with a "
+                        + "JdkClientHttpRequestFactory, or use new RestTemplateTransport().", e);
+            }
+            throw new IOException(e.getMessage(), e);
         } catch (HttpStatusCodeException e) {
             Map<String, List<String>> responseHeaders = new HashMap<>();
             if (e.getResponseHeaders() != null) {

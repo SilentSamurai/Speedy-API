@@ -52,7 +52,7 @@ public final class GetQueryString {
             if (key.getValue() instanceof ObjectNode nested) {
                 addKeys(parameters, path + ".", nested);
             } else {
-                parameters.add(encode(path) + "=" + encode(asLiteral(key.getValue().asText())));
+                parameters.add(encode(path) + "=" + encode(asLiteral(JsonValues.textOf(key.getValue()))));
             }
         }
     }

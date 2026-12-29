@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
+import com.github.silent.samurai.speedy.client.internal.JsonValues;
 import com.github.silent.samurai.speedy.client.internal.WhereClause;
 
 import java.util.Arrays;
@@ -58,8 +59,7 @@ public class SpeedyQuery {
 
     private static ObjectNode toJsonNode(Object value, String condition) {
         ObjectNode jsonNodes = MAPPER.createObjectNode();
-        JsonNode jsonNode = MAPPER.convertValue(value, JsonNode.class);
-        jsonNodes.set(condition, jsonNode);
+        jsonNodes.set(condition, JsonValues.of(value));
         return jsonNodes;
     }
 

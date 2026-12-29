@@ -16,9 +16,13 @@ Speedy speedy = Speedy.connect("http://localhost:8080");
 ```java
 Speedy speedy = Speedy.builder()
         .baseUrl("http://localhost:8080")
-        .transport(new RestTemplateTransport(new RestTemplate()))
+        .transport(new RestTemplateTransport())
         .build();
 ```
+
+`new RestTemplateTransport()` creates its own `RestTemplate`. To use yours, pass it in, for example with timeouts or
+interceptors. It must be able to send `PATCH`, which the `HttpURLConnection` behind a plain `new RestTemplate()` cannot:
+create it with `new RestTemplate(new JdkClientHttpRequestFactory())`.
 
 ### Custom Transport
 
@@ -91,6 +95,12 @@ List<User> users = speedy.get("User")
 A value passed to `key(...)` is always taken literally and is encoded for the URL, so it can contain spaces, `&`, quotes
 or any other character. Text starting with `$` is not a field reference here; use `query(...)` to compare two fields.
 Dot notation reaches a related entity: `.key("category.id", categoryId)`.
+
+### Values
+
+`field(...)`, `key(...)` and the conditions of a query accept Java values: text, numbers, booleans, enums, `UUID`, and the
+`java.time` types, which are sent as ISO text. An enum is sent by its name; for one that the API shows as a number, pass
+the number.
 
 ### Update — PATCH (partial)
 

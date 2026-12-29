@@ -53,7 +53,7 @@ List<User> users = speedy.query("User")
 | `pageSize(int)`                  | Sets `$page.$size`                                           |
 | `build()`                        | Returns the built JSON body without executing                |
 | `execute()`                      | Sends the query and returns a `SpeedyResult`                 |
-| `count()`                        | Sends a `$select=$count`-equivalent request and returns `long`|
+| `count()`                        | Returns the number of rows that match the conditions, as `long` |
 
 ### Field Selection
 
@@ -109,6 +109,9 @@ long total = speedy.query("User")
         .where(condition("active", eq(true)))
         .count();
 ```
+
+Only the conditions matter. The page, order and selected fields are ignored here, so the same builder can run `count()` and
+then `execute()`.
 
 ## Comparison Operators
 

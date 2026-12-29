@@ -16,10 +16,12 @@ import org.springframework.http.*;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.response.MockRestResponseCreators;
 import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -221,6 +223,18 @@ class RestTemplateTransportTest {
             RestClientException thrown = assertThrows(RestClientException.class,
                     () -> transport.send(request));
             assertTrue(thrown.getMessage().contains("Connection refused"));
+        }
+
+        @Test
+        @DisplayName("should turn a connection problem into an IOException, as other transports do")
+        void shouldTurnConnectionProblemIntoIoException() {
+            when(restTemplate.exchange(any(URI.class), any(HttpMethod.class),
+                    any(HttpEntity.class), eq(String.class)))
+                    .thenThrow(new ResourceAccessException("I/O error", new ConnectException("refused")));
+
+            SpeedyRequest request = new SpeedyRequest("GET", "http://localhost/test", Map.of(), null);
+
+            assertThrows(IOException.class, () -> transport.send(request));
         }
     }
 

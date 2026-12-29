@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import com.github.silent.samurai.speedy.client.exception.SpeedyDeserializationException;
+import com.github.silent.samurai.speedy.client.internal.JsonValues;
 
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLOutputFactory;
@@ -89,7 +90,8 @@ public final class XmlFormat implements SpeedyFormat {
         }
     }
 
-    private void writeValue(XMLStreamWriter w, String name, JsonNode value) throws XMLStreamException {
+    private void writeValue(XMLStreamWriter w, String name, JsonNode node) throws XMLStreamException {
+        JsonNode value = JsonValues.unwrap(node);
         if (value == null || value.isNull()) {
             w.writeEmptyElement(name);
             return;
