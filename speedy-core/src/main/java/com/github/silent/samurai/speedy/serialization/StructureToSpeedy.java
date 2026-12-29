@@ -24,8 +24,8 @@ import java.util.LinkedList;
 public class StructureToSpeedy {
 
     /// Reads the current object as a {@link SpeedyEntity}. Fields are matched to metadata
-    /// by name; unknown, non-deserializable, or explicitly-null fields are skipped
-    /// (mirroring the previous {@code isDeserializable() && has && !isNull} gate).
+    /// by name; non-deserializable and explicitly-null fields are skipped, and the reader refuses
+    /// names the entity does not have.
     public SpeedyEntity fromEntity(EntityMetadata entityMetadata, StructureReader r) throws SpeedyHttpException {
         SpeedyEntity entity = new SpeedyEntity(entityMetadata);
         FieldMetadata fieldMetadata;

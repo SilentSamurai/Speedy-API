@@ -60,4 +60,11 @@ Anything the field cannot hold is rejected with `400`: `"abc"`, 1.5 for a whole 
 
 Fields that `@SpeedyAction` does not open for `CREATE` are ignored if they are sent.
 
+**Unknown fields**
+
+A name that is no field of the entity is rejected with `400`, for example `Unknown field 'nmae' on entity 'User'`, and
+nothing is saved. This also applies to updates and deletes, to the fields of linked entities, and to fields hidden with
+`@SpeedyIgnore`. An unknown field that is `null` counts as not sent, so a client generated from an older version of the
+API keeps working after a field is removed, as long as it leaves that field unset.
+
 <hr>

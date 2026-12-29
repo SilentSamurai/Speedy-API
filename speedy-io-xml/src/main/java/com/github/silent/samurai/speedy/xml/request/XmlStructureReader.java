@@ -151,16 +151,14 @@ public class XmlStructureReader implements StructureReader {
 
     @Override
     public FieldMetadata nextField(EntityMetadata entityMetadata) throws SpeedyHttpException {
-        Map.Entry<String, List<XmlElement>> entry;
-        while ((entry = advanceEntry()) != null) {
-            if (entityMetadata.has(entry.getKey())) {
-                FieldMetadata field = entityMetadata.field(entry.getKey());
-                pending = entry.getValue();
-                pendingIsRoot = false;
+        String name;
+        while ((name = nextKey()) != null) {
+            if (entityMetadata.has(name)) {
+                FieldMetadata field = entityMetadata.field(name);
                 pendingCollectionHint = field.isCollection();
                 return field;
             }
-            // Unknown to the metadata — a tree has no token to skip; simply don't visit it.
+            skipUnknownField(entityMetadata, name);
         }
         return null;
     }

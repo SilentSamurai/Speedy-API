@@ -83,7 +83,7 @@ public class JsonStructureReader implements StructureReader {
             if (entityMetadata.has(name)) {
                 return entityMetadata.field(name);
             }
-            skipValue(); // field unknown to the metadata — skip its value and continue
+            skipUnknownField(entityMetadata, name);
         }
         return null;
     }
