@@ -33,4 +33,12 @@ public class OrderAudit {
     })
     private Order auditedOrder;
 
+    /// Without column names, so they come from the naming strategy.
+    @ManyToOne
+    @JoinColumns({
+            @JoinColumn(referencedColumnName = "supplier_id"),
+            @JoinColumn(referencedColumnName = "product_id")
+    })
+    private Order replacedOrder;
+
 }

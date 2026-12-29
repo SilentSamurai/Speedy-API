@@ -53,7 +53,7 @@ public class StructureToQuery {
     /// Parses a standalone condition body (the reader's root value, not wrapped in a
     /// {@code $where} key) into a {@link BooleanCondition} against {@code entity}.
     public BooleanCondition parseCondition(EntityMetadata entity, StructureReader r) throws SpeedyHttpException {
-        if (r.begin() != Kind.OBJECT) {
+        if (r.beginObject() != Kind.OBJECT) {
             throw new BadRequestException("condition body must be an object");
         }
         return parseBoolean(new ConditionFactory(entity), r);
@@ -66,7 +66,7 @@ public class StructureToQuery {
         query.addPageSize(Math.min(defaultPageSize, maxPageSize));
         ConditionFactory conditionFactory = query.getConditionFactory();
 
-        if (r.begin() != Kind.OBJECT) {
+        if (r.beginObject() != Kind.OBJECT) {
             throw new BadRequestException("query body must be an object");
         }
         String key;

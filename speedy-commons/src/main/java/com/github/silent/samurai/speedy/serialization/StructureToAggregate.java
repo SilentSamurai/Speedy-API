@@ -67,7 +67,7 @@ public class StructureToAggregate {
         HavingCondition having = null;
         Map<String, OrderByOperator> orderBy = Map.of();
 
-        if (r.begin() != Kind.OBJECT) {
+        if (r.beginObject() != Kind.OBJECT) {
             throw new BadRequestException("$aggregate body must be an object");
         }
         String clause;

@@ -42,7 +42,8 @@ import java.util.Map;
 /// Single-item wrapper/sibling arrays are otherwise indistinguishable from a plain object, so two
 /// hints disambiguate: the reserved item element names `entity`/`item` (the wire markers the
 /// client emits for array items — see the client {@code XmlFormat}) and, for entity fields, the
-/// {@link FieldMetadata#isCollection()} flag carried in from {@link #nextField}.
+/// {@link FieldMetadata#isCollection()} flag carried in from {@link #nextField}. For the root, the caller
+/// says what it expects: {@link #beginObject()} or {@link #beginRows}.
 public class XmlStructureReader implements StructureReader {
 
     private static final XMLInputFactory XML_INPUT_FACTORY = XMLInputFactory.newFactory();
@@ -69,6 +70,7 @@ public class XmlStructureReader implements StructureReader {
     private List<XmlElement> pending;
     private boolean pendingIsRoot;
     private boolean pendingCollectionHint;
+    private boolean rootIsObject;
 
     private sealed interface Frame permits ObjectFrame, ArrayFrame {
     }
@@ -131,6 +133,27 @@ public class XmlStructureReader implements StructureReader {
 
     @Override
     public Kind begin() throws SpeedyHttpException {
+        return begin(false);
+    }
+
+    @Override
+    public Kind beginObject() throws SpeedyHttpException {
+        return begin(true);
+    }
+
+    /// `<root><category>…</category></root>` is one row with only its category set if the entity has a
+    /// field of that name, and otherwise an array of one row. Several elements are always several rows, and
+    /// so is one with a name for array items.
+    @Override
+    public Kind beginRows(EntityMetadata entityMetadata) throws SpeedyHttpException {
+        boolean oneRow = root != null && root.children().size() == 1
+                && !isArrayItemName(root.children().get(0).name())
+                && entityMetadata.has(root.children().get(0).name());
+        return begin(oneRow);
+    }
+
+    private Kind begin(boolean object) throws SpeedyHttpException {
+        rootIsObject = object;
         stack.clear();
         clearPending();
         if (root == null) {
@@ -138,13 +161,20 @@ public class XmlStructureReader implements StructureReader {
         }
         pending = List.of(root);
         pendingIsRoot = true;
-        return kindOf(pending, true, false);
+        return pendingKind();
     }
 
     @Override
     public Kind currentKind() throws SpeedyHttpException {
         if (pending == null) {
             throw new BadRequestException("Invalid XML structure");
+        }
+        return pendingKind();
+    }
+
+    private Kind pendingKind() {
+        if (pendingIsRoot && rootIsObject && (root.hasChildren() || root.text().isEmpty())) {
+            return Kind.OBJECT;
         }
         return kindOf(pending, pendingIsRoot, pendingCollectionHint);
     }
@@ -180,7 +210,7 @@ public class XmlStructureReader implements StructureReader {
     @Override
     public Kind nextElement() throws SpeedyHttpException {
         if (pending != null) {
-            if (kindOf(pending, pendingIsRoot, pendingCollectionHint) == Kind.ARRAY) {
+            if (pendingKind() == Kind.ARRAY) {
                 List<XmlElement> items = pending.size() > 1 ? pending : pending.get(0).children();
                 clearPending();
                 stack.push(new ArrayFrame(items.iterator()));
@@ -286,7 +316,7 @@ public class XmlStructureReader implements StructureReader {
     /// parent object resumes on the following call.
     private Map.Entry<String, List<XmlElement>> advanceEntry() throws SpeedyHttpException {
         if (pending != null) {
-            boolean descend = pendingIsRoot || kindOf(pending, pendingIsRoot, pendingCollectionHint) == Kind.OBJECT;
+            boolean descend = pendingIsRoot || pendingKind() == Kind.OBJECT;
             if (descend && pending.size() == 1) {
                 stack.push(new ObjectFrame(grouped(pending.get(0)).entrySet().iterator()));
             }

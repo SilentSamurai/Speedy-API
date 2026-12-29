@@ -646,7 +646,11 @@ public class JpaMetaModelProcessorV2 implements MetaModelProcessor {
         if (!declaredName.isEmpty()) {
             return declaredName;
         }
-        String columnName = HibernateMapping.columnNameOf(entityManagerFactory, entityClass, attribute.getName());
+        List<JoinColumn> joinColumns = findJoinColumns(field);
+        String columnName = joinColumns.size() > 1
+                ? HibernateMapping.columnNameOf(entityManagerFactory, entityClass, attribute.getName(),
+                        joinColumns.get(0).referencedColumnName())
+                : HibernateMapping.columnNameOf(entityManagerFactory, entityClass, attribute.getName());
         if (columnName == null) {
             throw new RuntimeException(String.format("no column found for %s.%s, add a @Column or @JoinColumn with a name",
                     entityClass.getSimpleName(), attribute.getName()));
@@ -669,11 +673,10 @@ public class JpaMetaModelProcessorV2 implements MetaModelProcessor {
         // (which needs the target's key fields, resolvable only in that later pass) — from then on
         // FieldMetadata.getDbColumnName() reports the first *mapped* column, so which one is picked
         // here does not decide anything.
-        List<JoinColumn> joinColumns = findJoinColumns(field);
-        if (!joinColumns.isEmpty()) {
-            return joinColumns.get(0).name();
-        }
-        return "";
+        return findJoinColumns(field).stream()
+                .map(JoinColumn::name)
+                .filter(name -> !name.isEmpty())
+                .findFirst().orElse("");
     }
 
     /// The {@code @JoinColumn}s declared on {@code field}, whether written as a single
@@ -810,9 +813,24 @@ public class JpaMetaModelProcessorV2 implements MetaModelProcessor {
                         entityType.getName(), member.getName(), associatedEntity.getName(),
                         targetKey.getDbColumnName()));
             }
-            columns.add(new AssociationColumnRef(joinColumn.name(), targetKey.getOutputPropertyName()));
+            columns.add(new AssociationColumnRef(
+                    findJoinColumnName(joinColumn, entityType, member), targetKey.getOutputPropertyName()));
         }
         return columns;
+    }
+
+    private String findJoinColumnName(JoinColumn joinColumn, EntityType<?> entityType, Member member) {
+        if (!joinColumn.name().isBlank()) {
+            return joinColumn.name();
+        }
+        String columnName = HibernateMapping.columnNameOf(entityManagerFactory, entityType.getJavaType(),
+                member.getName(), joinColumn.referencedColumnName());
+        if (columnName == null) {
+            throw new RuntimeException(String.format(
+                    "no column found for %s.%s, add a name to the @JoinColumn that references '%s'",
+                    entityType.getName(), member.getName(), joinColumn.referencedColumnName()));
+        }
+        return columnName;
     }
 
     private static String targetKeyColumnNames(List<KeyFieldBuilder> targetKeys) {

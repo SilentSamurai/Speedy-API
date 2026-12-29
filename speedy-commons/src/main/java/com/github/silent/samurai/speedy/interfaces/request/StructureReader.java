@@ -38,6 +38,18 @@ public interface StructureReader extends AutoCloseable {
     /// if the body is empty.
     Kind begin() throws SpeedyHttpException;
 
+    /// As {@link #begin()}, for a document that can only be an object. A format in which an object with
+    /// one entry looks like an array with one element, such as XML, uses this to tell them apart.
+    default Kind beginObject() throws SpeedyHttpException {
+        return begin();
+    }
+
+    /// As {@link #begin()}, for a document that is one row of the entity or an array of rows. The names of
+    /// its fields tell the two apart where the format alone cannot.
+    default Kind beginRows(EntityMetadata entityMetadata) throws SpeedyHttpException {
+        return begin();
+    }
+
     /// Kind of the current value token (root, field value, or array element).
     Kind currentKind() throws SpeedyHttpException;
 

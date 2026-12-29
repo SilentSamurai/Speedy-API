@@ -162,7 +162,8 @@ public class OrderShipment {
 
 Every `@JoinColumn` must set `referencedColumnName` — it is the only thing a local column can be
 matched against, so a missing or unmatched one fails fast at metamodel build time, as does
-declaring fewer join columns than the target's key has.
+declaring fewer join columns than the target's key has. A `@JoinColumn` without a `name` uses the column name that
+Hibernate gives it.
 
 A composite-key association behaves like a single-column one everywhere:
 

@@ -35,6 +35,22 @@ final class HibernateMapping {
         return part instanceof SelectableMapping column && !column.isFormula() ? column.getSelectionExpression() : null;
     }
 
+    /// As {@link #columnNameOf(EntityManagerFactory, Class, String)}, for a foreign key of several columns:
+    /// the one that references {@code referencedColumn}. Null if there is none.
+    static String columnNameOf(EntityManagerFactory entityManagerFactory, Class<?> entityClass, String attribute,
+                               String referencedColumn) {
+        if (find(entityManagerFactory, entityClass, attribute) instanceof ToOneAttributeMapping toOne
+                && toOne.getSideNature() == ForeignKeyDescriptor.Nature.KEY) {
+            ForeignKeyDescriptor foreignKey = toOne.getForeignKeyDescriptor();
+            for (int i = 0; i < foreignKey.getJdbcTypeCount(); i++) {
+                if (referencedColumn.equalsIgnoreCase(foreignKey.getTargetPart().getSelectable(i).getSelectionExpression())) {
+                    return foreignKey.getKeyPart().getSelectable(i).getSelectionExpression();
+                }
+            }
+        }
+        return null;
+    }
+
     private static ModelPart find(EntityManagerFactory entityManagerFactory, Class<?> entityClass, String attribute) {
         SessionFactoryImplementor hibernate;
         try {
