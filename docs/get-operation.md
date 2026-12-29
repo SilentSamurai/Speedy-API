@@ -129,6 +129,8 @@ well-formed key that matches nothing is `404 Not Found` (and an *incomplete* com
   false.
 - Encode names and values, but not the `=` and `&` between them.
 - The spaces around `?`, `=` and `&` in the examples below are only there for readability.
+- Names that start with `$` are reserved: `$select`, `$expand`, `$orderBy`, `$orderByAsc`, `$orderByDesc`, `$pageNo`,
+  `$pageSize` and `$format`. Any other name with a `$` and a filter on an unknown field are rejected with `400`.
 - Filters are combined with AND, and each compares for equality. A field can be given once. For ranges, `$or`, `$in` and
   patterns use [QUERY Operations](query-operation.md).
 - A field of a related entity is reached with a dot: `category.name='Electronics'`.

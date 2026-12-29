@@ -88,7 +88,9 @@ public class StructureToQuery {
                 case "$orderBy", "orderBy" -> buildOrderBy(query, r);
                 case "$page", "page" -> buildPaging(query, r);
                 case "$expand", "expand" -> buildExpand(query, r);
-                default -> r.skipValue();
+                // Without this, a misspelled $where would find every row.
+                default -> throw new BadRequestException("Unknown clause '" + key
+                        + "'; $query knows $from, $where, $select, $expand, $orderBy and $page");
             }
         }
         query.setType(SpeedyRequestType.QUERY);
@@ -316,25 +318,29 @@ public class StructureToQuery {
         if (kind == Kind.ARRAY) {
             Kind elem;
             while ((elem = r.nextElement()) != null) {
-                String value = elem == Kind.VALUE ? r.textValue() : null;
-                if (value != null) {
-                    applySelect(query, value);
-                } else {
+                if (elem == Kind.NULL) {
                     r.skipValue();
+                } else {
+                    applySelect(query, fieldName(elem, "$select", r));
                 }
             }
-        } else if (kind == Kind.VALUE) {
-            String value = r.textValue();
-            if (value != null) {
-                applySelect(query, value);
-            }
-        } else {
+        } else if (kind == Kind.NULL) {
             r.skipValue();
+        } else {
+            applySelect(query, fieldName(kind, "$select", r));
         }
         if (query.isCountRequest() && !query.getSelect().isEmpty()) {
             throw new BadRequestException(
                     "$select cannot mix '$count' with field names. Use '$count' alone to request a count.");
         }
+    }
+
+    private static String fieldName(Kind kind, String clause, StructureReader r) throws SpeedyHttpException {
+        String name = kind == Kind.VALUE ? r.textValue() : null;
+        if (name == null) {
+            throw new BadRequestException(clause + " takes field names only");
+        }
+        return name;
     }
 
     private void applySelect(SpeedyQueryImpl query, String value) {
@@ -384,7 +390,7 @@ public class StructureToQuery {
                         query.addPageSize(pageSize);
                     }
                 }
-                default -> r.skipValue();
+                default -> throw new BadRequestException("Unknown property '" + key + "' in $page; it takes $index and $size");
             }
         }
     }
@@ -395,12 +401,12 @@ public class StructureToQuery {
         }
         Kind elem;
         while ((elem = r.nextElement()) != null) {
-            String value = elem == Kind.VALUE ? r.textValue() : null;
-            if (value != null) {
+            if (elem == Kind.NULL) {
+                r.skipValue();
+            } else {
+                String value = fieldName(elem, "$expand", r);
                 validateExpansionPath(value);
                 query.addExpand(value);
-            } else {
-                r.skipValue();
             }
         }
     }

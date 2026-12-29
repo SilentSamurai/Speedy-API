@@ -30,6 +30,9 @@ import java.util.stream.Collectors;
 @Slf4j
 @Builder
 public class SpeedyUriContext {
+    private static final List<String> READ_PARAMETERS = List.of(
+            "$select", "$expand", "$orderBy", "$orderByAsc", "$orderByDesc", "$pageNo", "$pageSize", "$format");
+
     private final MetaModel metaModel;
     private final String requestURI;
     /// The Java-type registry used to parse string literals from URL query parameters
@@ -236,7 +239,13 @@ public class SpeedyUriContext {
             int filterCount = 0;
             for (Map.Entry<String, List<String>> entry : queryParams.entrySet()) {
                 String key = entry.getKey().strip();
-                if (!key.startsWith("$")) {
+                if (key.startsWith("$")) {
+                    // Only a plain read takes its query from the URL. Others never looked at these parameters.
+                    if (uriComponents.getPathSegments().size() == 1 && !READ_PARAMETERS.contains(key)) {
+                        throw new BadRequestException("Unknown parameter '" + key + "'; a GET request knows "
+                                + String.join(", ", READ_PARAMETERS));
+                    }
+                } else {
                     filterCount++;
                     if (filterCount > maxFilterCount) {
                         throw new BadRequestException(

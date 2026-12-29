@@ -4,6 +4,9 @@ This document provides detailed information on how to use the Speedy Query API t
 
 ## Query Operations
 
+A request body has these clauses: `$from`, `$where`, `$select`, `$expand`, `$orderBy` and `$page`. The `$` in front may
+be left out. Anything else is rejected with `400`, so that a misspelled `$where` does not return every row.
+
 ### Query Resource by Field
 
 **Request**

@@ -168,7 +168,7 @@ class SpeedyGetTest {
 
     @Test
     void getWithPagination() throws Exception {
-        mvc.perform(get(SpeedyConstants.URI + "/Product?$page=0&$pageSize=3")
+        mvc.perform(get(SpeedyConstants.URI + "/Product?$pageNo=0&$pageSize=3")
                         .contentType(MediaType.APPLICATION_JSON_UTF8_VALUE))
                 .andDo(MockMvcResultHandlers.print())
                 .andExpect(status().isOk())
